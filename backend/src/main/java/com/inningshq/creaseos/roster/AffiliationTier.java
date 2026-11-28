@@ -15,6 +15,15 @@ public enum AffiliationTier {
 		this.orgTypes = orgTypes;
 	}
 
+	public static AffiliationTier forOrgType(OrgType type) {
+		for (AffiliationTier t : values()) {
+			if (t.accepts(type)) {
+				return t;
+			}
+		}
+		throw new IllegalArgumentException("No affiliation tier for " + type);
+	}
+
 	public boolean accepts(OrgType type) {
 		return orgTypes.contains(type);
 	}
