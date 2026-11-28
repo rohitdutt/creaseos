@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+target/
+node_modules/
+dist/
+.env
+.idea/
+*.iml
+.DS_Store
