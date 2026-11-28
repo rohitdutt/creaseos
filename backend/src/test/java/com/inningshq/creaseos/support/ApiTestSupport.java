@@ -60,6 +60,16 @@ public class ApiTestSupport {
 				.header("Authorization", "Bearer " + as.token()));
 	}
 
+	/** Reads a JsonPath value out of a finished request. */
+	public static <T> T read(ResultActions r, String path) throws Exception {
+		return JsonPath.read(r.andReturn().getResponse().getContentAsString(), path);
+	}
+
+	public static String randomAadhaar() {
+		return String.valueOf(2 + ThreadLocalRandom.current().nextInt(8))
+				+ String.format("%011d", ThreadLocalRandom.current().nextLong(100_000_000_000L));
+	}
+
 	public record TestUser(UUID id, String phone, String token) {
 	}
 }

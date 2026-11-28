@@ -40,5 +40,9 @@ app:
       secret: ${JWT_SECRET:}
       access-ttl: 15m
       refresh-ttl: 14d
+    aadhaar-pepper: ${AADHAAR_PEPPER:}
+  player-code-prefix: MP
+  # Object storage is configured by env vars APP_STORAGE_BUCKET, APP_STORAGE_ENDPOINT, APP_STORAGE_REGION,
+  # APP_STORAGE_ACCESS_KEY, APP_STORAGE_SECRET_KEY (R2 or MinIO). Left unset, document features answer 503.
   rate-limit:
     auth-per-minute: 10

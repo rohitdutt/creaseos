@@ -37,6 +37,11 @@ public class OrgScopeEvaluator {
 		return has(userId, targetOrgId, ADMIN_ROLES, INSTITUTION_ROLES);
 	}
 
+	/** Selectors (and administrators) may pick players into division or state representative squads. */
+	public boolean canSelect(UUID userId, UUID targetOrgId) {
+		return has(userId, targetOrgId, EnumSet.of(Role.ORG_ADMIN, Role.SUPER_ADMIN, Role.SELECTOR), Set.of());
+	}
+
 	/** Any active membership at the target org or an ancestor. */
 	public boolean canView(UUID userId, UUID targetOrgId) {
 		return has(userId, targetOrgId, EnumSet.allOf(Role.class), Set.of());
