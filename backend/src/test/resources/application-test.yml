@@ -2,5 +2,6 @@ app:
   security:
     jwt:
       secret: test-only-secret-test-only-secret-0123456789
+    aadhaar-pepper: test-only-pepper-test-only-pepper-0123456789
   rate-limit:
     auth-per-minute: 100000

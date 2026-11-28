@@ -63,6 +63,8 @@ class AuthIntegrationTests {
 				.content("{\"identifier\":\"+919800000000\",\"password\":\"nope-nope-nope\"}"))
 				.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error.code").value("BAD_CREDENTIALS"));
 		mvc.perform(get("/api/v1/orgs/tree")).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("{not json"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MALFORMED_REQUEST"));
 		mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"phone\":\"12345\",\"password\":\"short\",\"fullName\":\"\"}"))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));

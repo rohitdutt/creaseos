@@ -19,3 +19,7 @@ Flyway applies `backend/src/main/resources/db/migration` at startup. Tests use t
 Set `JWT_SECRET` (at least 32 bytes) before `mvn spring-boot:run`; tests use a fixed test secret via the `test` profile.
 Phase 1 endpoints: `/api/v1/auth/{register,login,refresh,me}`, `/api/v1/orgs` (create, `/tree`, `/{id}/reparent`, `/{id}/memberships`).
 Org hierarchy on MySQL: `organizations.parent_org_id` is the source of truth, `org_closure` (ancestor, descendant, depth) drives access checks, `org_path` is display only.
+
+## Phase 2 configuration
+`AADHAAR_PEPPER` (32+ bytes): server-side key for the Aadhaar duplicate-check hash; without it, registering a player with an Aadhaar answers 503.
+Document storage (Cloudflare R2, or MinIO locally) is configured with `APP_STORAGE_BUCKET`, `APP_STORAGE_ENDPOINT`, `APP_STORAGE_REGION`, `APP_STORAGE_ACCESS_KEY`, `APP_STORAGE_SECRET_KEY`. Unset, document endpoints answer 503.
