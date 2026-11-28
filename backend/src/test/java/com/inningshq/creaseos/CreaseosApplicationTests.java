@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Boots the full context against a real MySQL (see README for the DB_URL used in tests). */
 @SpringBootTest
+@org.springframework.test.context.ActiveProfiles("test")
 class CreaseosApplicationTests {
 
 	@Autowired

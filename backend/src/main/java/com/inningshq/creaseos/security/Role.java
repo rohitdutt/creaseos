@@ -1,0 +1,5 @@
+package com.inningshq.creaseos.security;
+
+public enum Role {
+	SUPER_ADMIN, ORG_ADMIN, CLUB_MANAGER, SCHOOL_COORDINATOR, SELECTOR, SCORER, UMPIRE, MATCH_REFEREE, COACH, PLAYER
+}
