@@ -1,0 +1,6 @@
+app:
+  security:
+    jwt:
+      secret: test-only-secret-test-only-secret-0123456789
+  rate-limit:
+    auth-per-minute: 100000
