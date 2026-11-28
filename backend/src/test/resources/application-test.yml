@@ -5,3 +5,8 @@ app:
     aadhaar-pepper: test-only-pepper-test-only-pepper-0123456789
   rate-limit:
     auth-per-minute: 100000
+    public-per-minute: 100000
+  redis:
+    enabled: false
+    pubsub:
+      enabled: false
