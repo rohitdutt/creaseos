@@ -152,3 +152,32 @@ export interface Balances {
   totalDebitPaise: number;
   totalCreditPaise: number;
 }
+
+export interface Season {
+  id: string;
+  orgId: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  active: boolean | null;
+}
+
+export interface Team {
+  id: string;
+  tournamentId: string;
+  representingOrgId: string;
+  teamName: string;
+  groupName: string | null;
+}
+
+export interface SquadPlayer {
+  playerId: string;
+  captain: boolean;
+  wicketKeeper: boolean;
+}
+
+export interface PlayerSummary {
+  id: string;
+  fullName: string;
+  playerCode: string;
+}
