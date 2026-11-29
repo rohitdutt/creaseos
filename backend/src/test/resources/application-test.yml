@@ -10,3 +10,7 @@ app:
     enabled: false
     pubsub:
       enabled: false
+  razorpay:
+    mode: mock
+    default-account:
+      webhook-secret: test-webhook-secret-0123456789
