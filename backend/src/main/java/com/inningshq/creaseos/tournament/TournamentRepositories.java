@@ -41,6 +41,11 @@ public final class TournamentRepositories {
 	public interface MatchRepository extends JpaRepository<CricketMatch, UUID> {
 		List<CricketMatch> findByTournamentIdOrderByScheduledStartAsc(UUID tournamentId);
 
+		/** Serialises all writers of one match: scorers' batches and the Phase 5 lock. */
+		@org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+		@Query("select m from CricketMatch m where m.id = :id")
+		java.util.Optional<CricketMatch> lockById(UUID id);
+
 		boolean existsByTournamentIdAndScheduledStartAndHomeTeamIdIn(UUID tournamentId, Instant start, Collection<UUID> teams);
 
 		boolean existsByTournamentIdAndScheduledStartAndAwayTeamIdIn(UUID tournamentId, Instant start, Collection<UUID> teams);

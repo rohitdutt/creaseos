@@ -1,4 +1,12 @@
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 500ms
+      connect-timeout: 500ms
+      repositories:
+        enabled: false
   application:
     name: creaseos
   threads:
@@ -21,6 +29,9 @@ spring:
     locations: classpath:db/migration
 
 management:
+  health:
+    redis:
+      enabled: false   # Redis is optional: it must never take the app out of the readiness probe
   endpoints:
     web:
       exposure:
