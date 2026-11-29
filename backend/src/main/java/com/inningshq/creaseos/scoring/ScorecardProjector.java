@@ -109,7 +109,7 @@ public final class ScorecardProjector {
 				matchEnded, cards, totals, lead, live, warnings);
 	}
 
-	static boolean isLimitedOvers(TournamentFormat f) {
+	public static boolean isLimitedOvers(TournamentFormat f) {
 		return f != TournamentFormat.MULTI_DAY_2 && f != TournamentFormat.MULTI_DAY_3 && f != TournamentFormat.MULTI_DAY_4;
 	}
 
