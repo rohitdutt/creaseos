@@ -1,6 +1,6 @@
 # Local and single-host deployment. Copy .env.example to .env and fill in the secrets first (an empty database or
-# MinIO password makes those containers refuse to start; JWT_SECRET and AADHAAR_PEPPER are checked below).
-#   docker compose up --build            (MySQL, Redis, MinIO, backend, Caddy)
+# object-store password makes those containers refuse to start; JWT_SECRET and AADHAAR_PEPPER are checked below).
+#   docker compose up --build            (MySQL, Redis, object store, backend, Caddy)
 #   docker compose --profile web up      (also the web portal)
 name: creaseos
 
@@ -32,38 +32,44 @@ services:
       timeout: 3s
       retries: 20
 
-  minio:
-    image: quay.io/minio/minio:latest
+  # S3-compatible object store for local use. MinIO's own images were withdrawn from Docker Hub, so this uses RustFS.
+  # In production use Cloudflare R2 instead (see .env.example) and drop these two services.
+  storage:
+    image: rustfs/rustfs:1.0.7
     restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER}
+      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
     volumes:
-      - minio-data:/data
+      - storage-data:/data
     ports:
       - "127.0.0.1:9001:9001"
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
 
-  minio-init:
-    image: quay.io/minio/mc:latest
+  # Creates the bucket once the store answers. It retries for a minute and never blocks the backend: the API starts
+  # without object storage, and document endpoints answer 503 until the bucket exists.
+  storage-init:
+    image: amazon/aws-cli:2.42.5
     depends_on:
-      minio:
-        condition: service_healthy
+      - storage
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_DEFAULT_REGION: us-east-1
       APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET:-creaseos-docs}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
-        mc mb --ignore-existing "local/$$APP_STORAGE_BUCKET" &&
-        mc anonymous set none "local/$$APP_STORAGE_BUCKET"
+        for i in $$(seq 1 30); do
+          aws --endpoint-url http://storage:9000 s3api head-bucket --bucket "$$APP_STORAGE_BUCKET" 2>/dev/null && echo "bucket ready" && exit 0
+          aws --endpoint-url http://storage:9000 s3 mb "s3://$$APP_STORAGE_BUCKET" && echo "bucket created" && exit 0
+          sleep 2
+        done
+        echo "object store not reachable, document uploads stay unavailable" >&2
+        exit 0
 
   backend:
     build: ./backend
@@ -73,8 +79,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio-init:
-        condition: service_completed_successfully
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       DB_URL: jdbc:mysql://mysql:3306/creaseos
@@ -84,7 +88,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       AADHAAR_PEPPER: ${AADHAAR_PEPPER:?set AADHAAR_PEPPER in .env (openssl rand -hex 32)}
       APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET:-creaseos-docs}
-      APP_STORAGE_ENDPOINT: ${APP_STORAGE_ENDPOINT:-http://minio:9000}
+      APP_STORAGE_ENDPOINT: ${APP_STORAGE_ENDPOINT:-http://storage:9000}
       APP_STORAGE_REGION: ${APP_STORAGE_REGION:-auto}
       APP_STORAGE_ACCESS_KEY: ${APP_STORAGE_ACCESS_KEY:-${MINIO_ROOT_USER}}
       APP_STORAGE_SECRET_KEY: ${APP_STORAGE_SECRET_KEY:-${MINIO_ROOT_PASSWORD}}
@@ -122,6 +126,6 @@ services:
 
 volumes:
   mysql-data:
-  minio-data:
+  storage-data:
   caddy-data:
   caddy-config:
