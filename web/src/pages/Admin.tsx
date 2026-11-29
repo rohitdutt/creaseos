@@ -6,6 +6,8 @@ import { State } from "../components";
 import { label, rupees } from "../format";
 import { useLoad } from "../hooks";
 import type { Balances, OrgNode, Roster } from "../types";
+import NoticeEditor from "./NoticeEditor";
+import { TournamentsTab } from "./AdminTournament";
 
 export function AdminLayout() {
   const { me, loading, logout } = useAuth();
@@ -53,15 +55,19 @@ export function OrgTree() {
 
 export function OrgDetail() {
   const { orgId = "" } = useParams();
-  const [tab, setTab] = useState<"rosters" | "finance">("rosters");
+  const [tab, setTab] = useState<"rosters" | "tournaments" | "notices" | "finance">("rosters");
   return (
     <>
       <p><Link to="/admin">← Organisations</Link></p>
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "rosters"} onClick={() => setTab("rosters")}>Rosters</button>
-        <button role="tab" aria-selected={tab === "finance"} onClick={() => setTab("finance")}>Finance</button>
+        {(["rosters", "tournaments", "notices", "finance"] as const).map((k) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label(k)}</button>
+        ))}
       </div>
-      {tab === "rosters" ? <Rosters orgId={orgId} /> : <Finance orgId={orgId} />}
+      {tab === "rosters" && <Rosters orgId={orgId} />}
+      {tab === "tournaments" && <TournamentsTab orgId={orgId} />}
+      {tab === "notices" && <NoticeEditor orgId={orgId} />}
+      {tab === "finance" && <Finance orgId={orgId} />}
     </>
   );
 }
