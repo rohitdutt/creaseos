@@ -36,6 +36,8 @@ services:
   # In production use Cloudflare R2 instead (see .env.example) and drop these two services.
   storage:
     image: rustfs/rustfs:1.0.7
+    # The image sets USER rustfs but ships no passwd entry for it, so Docker refuses to start it. This store is local-only.
+    user: "0:0"
     restart: unless-stopped
     environment:
       RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER}
