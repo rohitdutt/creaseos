@@ -2,7 +2,7 @@
 
 Multi-tenant cricket association platform (schools and clubs, IDCA, MPCA).
 
-Layout: `backend/` (Spring Boot 4.2, Java 25, MySQL, Flyway), `web/` (portal, Phase 8), `infra/` (Caddy, backup script), `docker-compose.yml`, `docs/`.
+Layout: `backend/` (Spring Boot 4.2, Java 25, MySQL, Flyway), `web/` (React portal, see docs/web.md), `infra/` (Caddy, backup script), `docker-compose.yml`, `docs/`.
 
 Quick start with Docker and demo logins: `docs/operations.md`. Module notes: `docs/scoring.md`, `docs/standings.md`, `docs/finance.md`, `docs/notices-outbox.md`.
 
