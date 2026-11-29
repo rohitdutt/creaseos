@@ -63,6 +63,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
 								"/api/v1/auth/refresh").permitAll()
 						.requestMatchers("/api/v1/public/**").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/v1/webhooks/razorpay").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
 		return http.build();
