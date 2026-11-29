@@ -1,0 +1,38 @@
+# Operations
+
+## Run it locally
+```bash
+cp .env.example .env            # then fill the empty secrets: openssl rand -hex 32
+# for demo data add to .env:  SPRING_PROFILES_ACTIVE=dev   (and optionally DEMO_PASSWORD=<something you choose>)
+docker compose up --build
+```
+The API answers at `https://localhost/api/v1/...` (Caddy's local certificate; use `-k` with curl) and `/actuator/health/readiness`. MinIO console: `http://127.0.0.1:9001`.
+
+Without Docker: MySQL 8 and Redis, then `cd backend && JWT_SECRET=... AADHAAR_PEPPER=... mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
+
+## First platform admin (production)
+Set `BOOTSTRAP_ADMIN_PHONE` and `BOOTSTRAP_ADMIN_PASSWORD`, start the backend once, log in, then delete the password variable. The backend creates the root organization (`mpca` by default), the user and a SUPER_ADMIN membership. It never resets the password of a phone that is already a SUPER_ADMIN. Everything else (organizations, admins) is then created through the API.
+
+## Demo data (profile `dev` only)
+Creates MPCA > IDCA > 2 clubs and 2 schools in Indore, the 2026-27 season, the two sample tournaments and one login per role. The password is `DEMO_PASSWORD` if set, otherwise a random one printed once in the backend log. Never run `dev` in production.
+
+| Phone | Role |
+|---|---|
+| +919000000001 | MPCA super admin |
+| +919000000002 | IDCA admin |
+| +919000000003 | Club manager (Indore Cricket Club) |
+| +919000000004 | School coordinator (Demo Public School Indore) |
+| +919000000005 | Scorer |
+| +919000000006 | Player (Demo Player) |
+
+## Behind Caddy
+Caddy terminates HTTPS and proxies `/api/*` to the backend. The backend trusts `X-Forwarded-For` only from private-range proxies, so the per-address rate limits see real clients. Live-score streams (`/api/v1/public/matches/{id}/stream`) are proxied unbuffered. Prometheus metrics (`/actuator/prometheus`) are not exposed through Caddy; scrape the backend on the internal network.
+
+## Backups
+`infra/scripts/backup-mysql-to-r2.sh` dumps MySQL (single transaction, so consistent), compresses it and uploads to R2 or S3. Run it from cron; use a write-only key for the bucket and a lifecycle rule to expire old backups. Restore into an empty database with `gunzip -c file.sql.gz | mysql creaseos` and test a restore before you rely on it. Documents in the document bucket are not covered: enable bucket versioning or replication on R2.
+
+## Production checklist
+- The application's DB user should have no UPDATE or DELETE on `ledger_*` tables (they are append-only by design).
+- Flyway runs on start with the application user; give it DDL rights, or run migrations separately with a different user.
+- Razorpay `live` mode, per-association keys and webhook secrets come from the environment (docs/finance.md); the live order call needs a first test with a real account.
+- Remove `BOOTSTRAP_ADMIN_PASSWORD`, keep `SPRING_PROFILES_ACTIVE` empty.

@@ -1,0 +1,40 @@
+# SITE_ADDRESS is a real domain in production (Caddy then gets and renews a certificate by itself)
+# and "localhost" for local use (Caddy's internal CA).
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Live scores are server-sent events: never buffer them.
+	@sse path_regexp sse ^/api/v1/public/matches/[^/]+/stream$
+	handle @sse {
+		reverse_proxy backend:8080 {
+			flush_interval -1
+			transport http {
+				read_timeout 35m
+			}
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Prometheus metrics and other actuator endpoints are not public.
+	@internal path /actuator/prometheus /actuator/metrics*
+	respond @internal 404
+
+	handle /actuator/health/* {
+		reverse_proxy backend:8080
+	}
+
+	# The web portal (Phase 8). Until it is built this answers 502, the API above is unaffected.
+	handle {
+		reverse_proxy web:80
+	}
+}
