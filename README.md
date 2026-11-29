@@ -24,4 +24,4 @@ Org hierarchy on MySQL: `organizations.parent_org_id` is the source of truth, `o
 
 ## Phase 2 configuration
 `AADHAAR_PEPPER` (32+ bytes): server-side key for the Aadhaar duplicate-check hash; without it, registering a player with an Aadhaar answers 503.
-Document storage (Cloudflare R2, or MinIO locally) is configured with `APP_STORAGE_BUCKET`, `APP_STORAGE_ENDPOINT`, `APP_STORAGE_REGION`, `APP_STORAGE_ACCESS_KEY`, `APP_STORAGE_SECRET_KEY`. Unset, document endpoints answer 503.
+Document storage (Cloudflare R2, or the RustFS container in `docker-compose.yml` locally) is configured with `APP_STORAGE_BUCKET`, `APP_STORAGE_ENDPOINT`, `APP_STORAGE_REGION`, `APP_STORAGE_ACCESS_KEY`, `APP_STORAGE_SECRET_KEY`. Unset, document endpoints answer 503.

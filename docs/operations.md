@@ -6,7 +6,7 @@ cp .env.example .env            # then fill the empty secrets: openssl rand -hex
 # for demo data add to .env:  SPRING_PROFILES_ACTIVE=dev   (and optionally DEMO_PASSWORD=<something you choose>)
 docker compose up --build
 ```
-The API answers at `https://localhost/api/v1/...` (Caddy's local certificate; use `-k` with curl) and `/actuator/health/readiness`. MinIO console: `http://127.0.0.1:9001`.
+The API answers at `https://localhost/api/v1/...` (Caddy's local certificate; use `-k` with curl) and `/actuator/health/readiness`. Object-store console (RustFS): `http://127.0.0.1:9001`, signed in with `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`.
 
 Without Docker: MySQL 8 and Redis, then `cd backend && JWT_SECRET=... AADHAAR_PEPPER=... mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
 
