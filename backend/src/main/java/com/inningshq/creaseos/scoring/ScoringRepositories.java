@@ -30,5 +30,16 @@ public final class ScoringRepositories {
 	}
 
 	public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
+
+		/** Rows other workers have claimed are skipped, so several nodes can drain the outbox without double delivery. */
+		@Query(value = "SELECT * FROM outbox_events WHERE status = 'PENDING' AND next_attempt_at <= :now "
+				+ "ORDER BY next_attempt_at, id LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
+		List<OutboxEvent> claim(java.time.Instant now, int limit);
+
+		List<OutboxEvent> findByStatusOrderByCreatedAtDesc(String status, org.springframework.data.domain.Pageable page);
+
+		@org.springframework.data.jpa.repository.Modifying
+		@Query("delete from OutboxEvent e where e.status = 'PROCESSED' and e.createdAt < :before")
+		int purgeProcessed(java.time.Instant before);
 	}
 }
