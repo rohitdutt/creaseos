@@ -15,5 +15,7 @@ public interface OrgMembershipRepository extends JpaRepository<OrgMembership, UU
 
 	List<OrgMembership> findByUserIdAndRoleAndStatus(UUID userId, Role role, MembershipStatus status);
 
+	boolean existsByRoleAndStatus(Role role, MembershipStatus status);
+
 	Optional<OrgMembership> findByIdAndOrgId(UUID id, UUID orgId);
 }

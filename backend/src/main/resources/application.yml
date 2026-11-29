@@ -44,8 +44,16 @@ management:
 
 server:
   shutdown: graceful
+  # Behind Caddy the client address comes from X-Forwarded-For (private-range proxies only), so rate limits are per client.
+  forward-headers-strategy: native
 
 app:
+  # First SUPER_ADMIN: set both, start once, then remove the password. See docs/operations.md.
+  bootstrap:
+    admin-phone: ${BOOTSTRAP_ADMIN_PHONE:}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  razorpay:
+    mode: ${RAZORPAY_MODE:mock}
   security:
     jwt:
       secret: ${JWT_SECRET:}

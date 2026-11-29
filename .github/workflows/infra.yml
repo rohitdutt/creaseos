@@ -1,0 +1,22 @@
+name: infra
+on:
+  pull_request:
+    paths: ["docker-compose.yml", "infra/**", "backend/Dockerfile", ".env.example", ".github/workflows/infra.yml"]
+  push:
+    branches: [develop]
+    paths: ["docker-compose.yml", "infra/**", "backend/Dockerfile", ".env.example", ".github/workflows/infra.yml"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid with the example env filled in
+        run: |
+          sed -E 's/^(DB_PASSWORD|DB_ROOT_PASSWORD|JWT_SECRET|AADHAAR_PEPPER|MINIO_ROOT_USER|MINIO_ROOT_PASSWORD)=$/\1=ci/' .env.example > /tmp/ci.env
+          docker compose --env-file /tmp/ci.env config -q
+      - name: Caddyfile is valid
+        run: docker run --rm -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+      - name: Backup script has valid shell syntax
+        run: bash -n infra/scripts/backup-mysql-to-r2.sh
+      - name: Backend image builds
+        run: docker build -t creaseos-backend ./backend
