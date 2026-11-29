@@ -31,6 +31,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	ResponseEntity<ApiResponse<Void>> handleUnreadable(HttpMessageNotReadableException ex) {
+		log.debug("Unreadable request body: {}", ex.getMostSpecificCause().getMessage());
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 				.body(ApiResponse.failure("MALFORMED_REQUEST", "Request body is missing or malformed"));
 	}

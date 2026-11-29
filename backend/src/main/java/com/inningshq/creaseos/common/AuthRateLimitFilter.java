@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * In-memory token bucket per client address for /api/v1/auth/**. Single-instance only; a shared
+ * In-memory token bucket per client address, with separate budgets for /api/v1/auth/** and /api/v1/public/**. Single-instance only; a shared
  * (Redis-backed) limiter replaces it when the Redis adapter lands. Behind a proxy the client address
  * must come from the forwarded headers configured on the server.
  */
@@ -26,22 +26,27 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 		long lastNanos;
 	}
 
-	private final int perMinute;
+	private final int authPerMinute;
+	private final int publicPerMinute;
 	private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
 
-	public AuthRateLimitFilter(@Value("${app.rate-limit.auth-per-minute:10}") int perMinute) {
-		this.perMinute = perMinute;
+	public AuthRateLimitFilter(@Value("${app.rate-limit.auth-per-minute:10}") int authPerMinute,
+			@Value("${app.rate-limit.public-per-minute:120}") int publicPerMinute) {
+		this.authPerMinute = authPerMinute;
+		this.publicPerMinute = publicPerMinute;
 	}
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return !request.getRequestURI().startsWith("/api/v1/auth/");
+		String uri = request.getRequestURI();
+		return !uri.startsWith("/api/v1/auth/") && !uri.startsWith("/api/v1/public/");
 	}
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		if (!tryAcquire(request.getRemoteAddr())) {
+		boolean auth = request.getRequestURI().startsWith("/api/v1/auth/");
+		if (!tryAcquire((auth ? "auth:" : "public:") + request.getRemoteAddr(), auth ? authPerMinute : publicPerMinute)) {
 			response.setStatus(429);
 			response.setHeader("Retry-After", "60");
 			response.setContentType("application/json");
@@ -53,7 +58,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 		chain.doFilter(request, response);
 	}
 
-	boolean tryAcquire(String key) {
+	boolean tryAcquire(String key, int perMinute) {
 		long now = System.nanoTime();
 		if (buckets.size() > 10_000) {
 			buckets.entrySet().removeIf(e -> now - e.getValue().lastNanos > IDLE_EVICT_NANOS);
