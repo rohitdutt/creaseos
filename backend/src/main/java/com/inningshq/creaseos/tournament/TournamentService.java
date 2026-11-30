@@ -220,7 +220,7 @@ public class TournamentService {
 		if (CLOSED.contains(t.getStatus())) {
 			throw new ApiException(HttpStatus.CONFLICT, "TOURNAMENT_CLOSED", "The tournament is closed");
 		}
-		Player p = playerAccess.load(req.playerId());
+		Player p = req.playerId() != null ? playerAccess.load(req.playerId()) : playerAccess.loadByCode(req.playerCode());
 		Rules.SquadRules rules = t.squadRules();
 		checkKyc(t, p);
 		Season season = seasons.findById(t.getSeasonId()).orElseThrow();

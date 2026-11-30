@@ -34,6 +34,12 @@ public class PlayerAccess {
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Player not found"));
 	}
 
+	/** Resolves a player by the human-readable code (case-insensitive); 404 if no such player. */
+	public Player loadByCode(String playerCode) {
+		return players.findByPlayerCodeIgnoreCase(playerCode.trim())
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "No player with code " + playerCode.trim()));
+	}
+
 	public List<UUID> orgIds(Player p) {
 		return memberships.findByUserIdAndRoleAndStatus(p.getUserId(), Role.PLAYER, MembershipStatus.ACTIVE).stream()
 				.map(OrgMembership::getOrgId).toList();
