@@ -13,6 +13,8 @@ public interface PlayerRepository extends JpaRepository<Player, UUID> {
 
 	Optional<Player> findByPlayerCodeIgnoreCase(String playerCode);
 
+	List<Player> findByUserIdIn(Collection<UUID> userIds);
+
 	boolean existsByAadhaarHmac(String hmac);
 
 	@Query("select p.id as id, u.fullName as name from Player p, com.inningshq.creaseos.user.User u "

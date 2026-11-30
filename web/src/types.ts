@@ -181,3 +181,12 @@ export interface PlayerSummary {
   fullName: string;
   playerCode: string;
 }
+
+export interface PlayerListItem {
+  id: string;
+  playerCode: string;
+  fullName: string;
+  dateOfBirth: string;
+  gender: string;
+  kycStatus: string;
+}

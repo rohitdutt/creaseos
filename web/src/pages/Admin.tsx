@@ -8,6 +8,7 @@ import { useLoad } from "../hooks";
 import type { Balances, OrgNode, Roster } from "../types";
 import NoticeEditor from "./NoticeEditor";
 import { TournamentsTab } from "./AdminTournament";
+import PlayersTab from "./Players";
 
 export function AdminLayout() {
   const { me, loading, logout } = useAuth();
@@ -55,15 +56,16 @@ export function OrgTree() {
 
 export function OrgDetail() {
   const { orgId = "" } = useParams();
-  const [tab, setTab] = useState<"rosters" | "tournaments" | "notices" | "finance">("rosters");
+  const [tab, setTab] = useState<"players" | "rosters" | "tournaments" | "notices" | "finance">("rosters");
   return (
     <>
       <p><Link to="/admin">← Organisations</Link></p>
       <div className="tabs" role="tablist">
-        {(["rosters", "tournaments", "notices", "finance"] as const).map((k) => (
+        {(["players", "rosters", "tournaments", "notices", "finance"] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label(k)}</button>
         ))}
       </div>
+      {tab === "players" && <PlayersTab orgId={orgId} />}
       {tab === "rosters" && <Rosters orgId={orgId} />}
       {tab === "tournaments" && <TournamentsTab orgId={orgId} />}
       {tab === "notices" && <NoticeEditor orgId={orgId} />}

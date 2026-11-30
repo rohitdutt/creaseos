@@ -94,6 +94,33 @@ public class PlayerService {
 		return view(p, u);
 	}
 
+	/** Players of one organisation, for pickers. Visible to anyone whose scope covers the org; optional name/code filter. */
+	@Transactional(readOnly = true)
+	public List<PlayerDtos.PlayerListItem> listForOrg(UUID orgId, String q, UUID callerId) {
+		if (!orgs.existsById(orgId)) {
+			throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Organization not found");
+		}
+		if (!scope.canView(callerId, orgId)) {
+			throw OrgScopeEvaluator.forbidden();
+		}
+		List<java.util.UUID> userIds = memberships.findByOrgIdOrderByCreatedAtAsc(orgId).stream()
+				.filter(m -> m.getRole() == Role.PLAYER && m.getStatus() == com.inningshq.creaseos.security.MembershipStatus.ACTIVE)
+				.map(OrgMembership::getUserId).distinct().toList();
+		if (userIds.isEmpty()) {
+			return List.of();
+		}
+		java.util.Map<UUID, User> byId = new java.util.HashMap<>();
+		users.findAllById(userIds).forEach(u -> byId.put(u.getId(), u));
+		String needle = q == null ? "" : q.trim().toLowerCase();
+		return players.findByUserIdIn(userIds).stream()
+				.map(p -> new PlayerDtos.PlayerListItem(p.getId(), p.getPlayerCode(), byId.get(p.getUserId()).getFullName(),
+						p.getDateOfBirth(), p.getGender(), p.getKycStatus()))
+				.filter(i -> needle.isEmpty() || i.fullName().toLowerCase().contains(needle)
+						|| i.playerCode().toLowerCase().contains(needle))
+				.sorted(java.util.Comparator.comparing(PlayerDtos.PlayerListItem::fullName, String.CASE_INSENSITIVE_ORDER))
+				.toList();
+	}
+
 	@Transactional(readOnly = true)
 	public PlayerView get(UUID playerId, UUID callerId) {
 		Player p = access.load(playerId);

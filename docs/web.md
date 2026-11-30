@@ -31,9 +31,9 @@ Tokens are kept in `localStorage`; a 401 triggers one refresh and retry. Anythin
 - Limits: the queue lives in one browser, so a cleared browser loses unsent balls and two devices scoring one match are not coordinated. Follow-on in multi-day matches is not modelled (the batting side simply alternates). Penalty runs have no button yet.
 
 ## Admin forms
-- Organisation page tabs: rosters, tournaments (list of published ones and a create form), notices (publish, edit with the version check), finance.
-- Tournament page: change status, add a team, add or remove squad players by player id, add a match, links to the scorer.
+- Organisation page tabs: players (register a player, upload KYC documents, submit/approve KYC, add to roster), rosters, tournaments (list of published ones and a create form), notices (publish, edit with the version check), finance.
+- Tournament page: change status, add a team, add or remove squad players (picked by name and code from the organisation's players), add a match, links to the scorer.
 - The API has no endpoint that lists a draft tournament's teams or details, so the page remembers teams added from this browser and shows fixtures once the tournament is published. A read endpoint for the admin would remove that.
 
 ## Not built yet
-Honorarium and refund screens, venues, player registration with document upload, KYC review, officials pickers by name (matches take ids today), penalty runs in the scorer.
+Honorarium and refund screens, venues, player edit and document viewing, officials pickers by name (matches take ids today), penalty runs in the scorer.

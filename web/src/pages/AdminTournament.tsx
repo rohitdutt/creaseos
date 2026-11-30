@@ -5,15 +5,15 @@ import { useAuth } from "../auth";
 import { State } from "../components";
 import { dateTime, label } from "../format";
 import { useLoad } from "../hooks";
-import type { Fixture, OrgNode, Season, SquadPlayer, Team, Tournament } from "../types";
+import type { Fixture, OrgNode, PlayerListItem, Season, SquadPlayer, Team, Tournament } from "../types";
 
 const LEVELS = ["SCHOOL", "INTER_SCHOOL", "CLUB", "INTER_CLUB", "DISTRICT", "DIVISIONAL", "INTER_DIVISIONAL", "STATE"];
-const AGES = ["U12", "U14", "U16", "U19", "U23", "SENIOR", "OPEN", "WOMEN_U19", "WOMEN_SENIOR"];
+export const AGES = ["U12", "U14", "U16", "U19", "U23", "SENIOR", "OPEN", "WOMEN_U19", "WOMEN_SENIOR"];
 const FORMATS = ["T10", "T20", "CUSTOM_OVERS", "ONE_DAY", "MULTI_DAY_2", "MULTI_DAY_3", "MULTI_DAY_4"];
 const BALLS = ["LEATHER", "TENNIS", "SOFT_BALL"];
 const STATUSES = ["DRAFT", "REGISTRATION_OPEN", "ONGOING", "COMPLETED", "ARCHIVED"];
 
-function Select({ value, onChange, options, name }: { value: string; onChange: (v: string) => void; options: string[]; name: string }) {
+export function Select({ value, onChange, options, name }: { value: string; onChange: (v: string) => void; options: string[]; name: string }) {
   return (
     <label>{name}
       <select value={value} onChange={(e) => onChange(e.target.value)}>
@@ -23,7 +23,7 @@ function Select({ value, onChange, options, name }: { value: string; onChange: (
   );
 }
 
-function Form({ onSubmit, children, submit }: { onSubmit: () => Promise<void>; children: ReactNode; submit: string }) {
+export function Form({ onSubmit, children, submit }: { onSubmit: () => Promise<void>; children: ReactNode; submit: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function go(e: FormEvent) {
@@ -118,7 +118,8 @@ export default function AdminTournament() {
   });
   const teams = new Map<string, string>();
   fixtures.data?.forEach((f) => { teams.set(f.homeTeamId, f.homeTeam); teams.set(f.awayTeamId, f.awayTeam); });
-  added.forEach((x) => teams.set(x.id, x.teamName));
+  const teamOrg = new Map<string, string>();
+  added.forEach((x) => { teams.set(x.id, x.teamName); teamOrg.set(x.id, x.representingOrgId); });
 
   const flat: OrgNode[] = [];
   const walk = (n: OrgNode) => { flat.push(n); n.children.forEach(walk); };
@@ -169,7 +170,7 @@ export default function AdminTournament() {
       <AddTeam tournamentId={id} orgs={flat} onAdded={remember} />
 
       <h2>Squad</h2>
-      <Squad tournamentId={id} teams={[...teams.entries()]} />
+      <Squad tournamentId={id} teams={[...teams.entries()]} orgs={flat} teamOrg={teamOrg} />
 
       <h2>Add a match</h2>
       <AddMatch tournamentId={id} teams={[...teams.entries()]} myId={me?.user.id ?? ""} onAdded={fixtures.reload} />
@@ -207,9 +208,15 @@ function playerRef(input: string): { playerId: string } | { playerCode: string }
   return UUID_RE.test(v) ? { playerId: v } : { playerCode: v };
 }
 
-function Squad({ tournamentId, teams }: { tournamentId: string; teams: [string, string][] }) {
+function Squad({ tournamentId, teams, orgs, teamOrg }: {
+  tournamentId: string; teams: [string, string][]; orgs: OrgNode[]; teamOrg: Map<string, string>;
+}) {
   const [team, setTeam] = useState("");
   const teamId = team || teams[0]?.[0] || "";
+  // Players are picked from the organisation the team represents (default: the one chosen when the team was added here).
+  const [pickOrg, setPickOrg] = useState("");
+  const orgId = pickOrg || teamOrg.get(teamId) || orgs[0]?.id || "";
+  const pool = useLoad(() => (orgId ? authGet<PlayerListItem[]>(`/players?orgId=${orgId}`) : Promise.resolve([])), [orgId]);
   const squad = useLoad(() => (teamId ? authGet<SquadPlayer[]>(`/tournaments/${tournamentId}/teams/${teamId}/squad`) : Promise.resolve([])), [tournamentId, teamId]);
   const [playerId, setPlayerId] = useState("");
   const [captain, setCaptain] = useState(false);
@@ -246,7 +253,18 @@ function Squad({ tournamentId, teams }: { tournamentId: string; teams: [string, 
         setPlayerId("");
         squad.reload();
       }}>
-        <label>Player code or id<input value={playerId} onChange={(e) => setPlayerId(e.target.value)} required maxLength={36} placeholder="MP-2026-000142" title="The player's code (MP-2026-000142) or UUID" /></label>
+        <label>Players from
+          <select value={orgId} onChange={(e) => { setPickOrg(e.target.value); setPlayerId(""); }}>
+            {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </label>
+        <label>Player
+          <select value={playerId} onChange={(e) => setPlayerId(e.target.value)} required>
+            <option value="" disabled>Select a player…</option>
+            {pool.data?.map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.playerCode})</option>)}
+          </select>
+        </label>
+        {pool.data?.length === 0 && <p className="muted">This organisation has no players yet. Register them on the organisation page, Players tab.</p>}
         <label><input type="checkbox" checked={captain} onChange={(e) => setCaptain(e.target.checked)} /> Captain</label>
         <label><input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} /> Wicket-keeper</label>
         <p className="muted">The server checks eligibility (KYC, age group, one team per tournament) and says why if a player is refused.</p>

@@ -34,6 +34,11 @@ public final class PlayerDtos {
 			String aadhaarLast4, KycStatus kycStatus, String kycRejectionReason, List<UUID> orgIds) {
 	}
 
+	/** One row of an organisation's player list: enough to pick a player, no contact details or documents. */
+	public record PlayerListItem(UUID id, String playerCode, String fullName, LocalDate dateOfBirth, Gender gender,
+			KycStatus kycStatus) {
+	}
+
 	/** What a ground official sees after scanning a player's QR code. No date of birth or documents. */
 	public record QrVerification(String playerCode, String fullName, KycStatus kycStatus, Gender gender,
 			boolean wicketKeeper) {
