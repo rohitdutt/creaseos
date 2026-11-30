@@ -11,6 +11,8 @@ public interface PlayerRepository extends JpaRepository<Player, UUID> {
 
 	Optional<Player> findByQrToken(UUID qrToken);
 
+	Optional<Player> findByPlayerCodeIgnoreCase(String playerCode);
+
 	boolean existsByAadhaarHmac(String hmac);
 
 	@Query("select p.id as id, u.fullName as name from Player p, com.inningshq.creaseos.user.User u "

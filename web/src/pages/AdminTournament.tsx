@@ -199,6 +199,14 @@ function AddTeam({ tournamentId, orgs, onAdded }: { tournamentId: string; orgs: 
   );
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A UUID goes to playerId; anything else is treated as the human-readable player code. */
+function playerRef(input: string): { playerId: string } | { playerCode: string } {
+  const v = input.trim();
+  return UUID_RE.test(v) ? { playerId: v } : { playerCode: v };
+}
+
 function Squad({ tournamentId, teams }: { tournamentId: string; teams: [string, string][] }) {
   const [team, setTeam] = useState("");
   const teamId = team || teams[0]?.[0] || "";
@@ -234,11 +242,11 @@ function Squad({ tournamentId, teams }: { tournamentId: string; teams: [string, 
       </State>
       {err && <p className="error" role="alert">{err}</p>}
       <Form submit="Add to squad" onSubmit={async () => {
-        await authSend(`/tournaments/${tournamentId}/teams/${teamId}/squad`, "POST", { playerId: playerId.trim(), captain, wicketKeeper: keeper });
+        await authSend(`/tournaments/${tournamentId}/teams/${teamId}/squad`, "POST", { ...playerRef(playerId), captain, wicketKeeper: keeper });
         setPlayerId("");
         squad.reload();
       }}>
-        <label>Player id<input value={playerId} onChange={(e) => setPlayerId(e.target.value)} required pattern="[0-9a-fA-F-]{36}" title="The player's UUID" /></label>
+        <label>Player code or id<input value={playerId} onChange={(e) => setPlayerId(e.target.value)} required maxLength={36} placeholder="MP-2026-000142" title="The player's code (MP-2026-000142) or UUID" /></label>
         <label><input type="checkbox" checked={captain} onChange={(e) => setCaptain(e.target.checked)} /> Captain</label>
         <label><input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} /> Wicket-keeper</label>
         <p className="muted">The server checks eligibility (KYC, age group, one team per tournament) and says why if a player is refused.</p>

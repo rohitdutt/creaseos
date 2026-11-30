@@ -131,7 +131,20 @@ class TournamentSquadPolicyTests {
 				"{\"representingOrgId\":\"" + sx + "\",\"teamName\":\"X Juniors\"}", coordX).andExpect(status().isCreated()), "$.data.id");
 		String squad1 = "/api/v1/tournaments/" + t1 + "/teams/" + team1 + "/squad";
 		api.postJson(squad1, "{\"playerId\":\"" + player + "\"}", mgrA).andExpect(status().isForbidden());
-		api.postJson(squad1, "{\"playerId\":\"" + player + "\",\"captain\":true}", coordX).andExpect(status().isCreated());
+		// a typed id that is not a UUID is a clear 400 naming the field, not a vague "malformed body"
+		api.postJson(squad1, "{\"playerId\":\"test21\",\"captain\":true,\"wicketKeeper\":true}", coordX)
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+				.andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString("playerId: 'test21' is not a valid UUID")));
+		api.postJson(squad1, "{\"captain\":true}", coordX).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+		api.postJson(squad1, "{\"playerId\":\"" + player + "\",\"playerCode\":\"MP-2026-000001\"}", coordX)
+				.andExpect(status().isBadRequest());
+		api.postJson(squad1, "{\"playerCode\":\"NOPE-1\"}", coordX).andExpect(status().isNotFound());
+		// the player can be picked by their human-readable code (case-insensitive), as the admin form does
+		String code = ApiTestSupport.read(api.get("/api/v1/players/" + player, coordX).andExpect(status().isOk()), "$.data.playerCode");
+		api.postJson(squad1, "{\"playerCode\":\" " + code.toLowerCase() + " \",\"captain\":true,\"wicketKeeper\":true}", coordX)
+				.andExpect(status().isCreated()).andExpect(jsonPath("$.data.playerId").value(player))
+				.andExpect(jsonPath("$.data.captain").value(true)).andExpect(jsonPath("$.data.wicketKeeper").value(true));
 		api.postJson(squad1, "{\"playerId\":\"" + player + "\"}", coordX).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("PLAYER_ALREADY_IN_TOURNAMENT"));
 
