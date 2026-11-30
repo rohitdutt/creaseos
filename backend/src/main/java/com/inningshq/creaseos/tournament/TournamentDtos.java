@@ -1,6 +1,7 @@
 package com.inningshq.creaseos.tournament;
 
 import com.inningshq.creaseos.player.AgeGroup;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -44,7 +45,14 @@ public final class TournamentDtos {
 		}
 	}
 
-	public record AddSquadPlayerRequest(@NotNull UUID playerId, Boolean captain, Boolean wicketKeeper) {
+	/** Identify the player by UUID or by their human-readable code (e.g. MP-2026-000142); exactly one is required. */
+	public record AddSquadPlayerRequest(UUID playerId, @Size(max = 32) String playerCode, Boolean captain,
+			Boolean wicketKeeper) {
+
+		@AssertTrue(message = "give exactly one of playerId or playerCode")
+		boolean isExactlyOnePlayerReference() {
+			return (playerId != null) != (playerCode != null && !playerCode.isBlank());
+		}
 	}
 
 	public record SquadPlayerView(UUID playerId, boolean captain, boolean wicketKeeper) {

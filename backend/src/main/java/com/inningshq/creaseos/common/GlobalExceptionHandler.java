@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
+import tools.jackson.databind.exc.InvalidFormatException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -32,6 +33,18 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	ResponseEntity<ApiResponse<Void>> handleUnreadable(HttpMessageNotReadableException ex) {
 		log.debug("Unreadable request body: {}", ex.getMostSpecificCause().getMessage());
+		if (ex.getCause() instanceof InvalidFormatException ife && !ife.getPath().isEmpty()) {
+			// A wrongly typed field (e.g. a non-UUID id): name the field so the caller can fix it.
+			String field = ife.getPath().stream().map(r -> r.getPropertyName() != null ? r.getPropertyName() : "[" + r.getIndex() + "]")
+					.reduce((a, b) -> a + "." + b).orElse("body");
+			String type = ife.getTargetType() == null ? "the expected type" : ife.getTargetType().getSimpleName();
+			String value = String.valueOf(ife.getValue());
+			if (value.length() > 40) {
+				value = value.substring(0, 40) + "...";
+			}
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponse.failure("VALIDATION_FAILED",
+					field + ": '" + value + "' is not a valid " + type));
+		}
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 				.body(ApiResponse.failure("MALFORMED_REQUEST", "Request body is missing or malformed"));
 	}
