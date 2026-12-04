@@ -7,6 +7,7 @@ import com.inningshq.creaseos.org.Organization;
 import com.inningshq.creaseos.player.KycStatus;
 import com.inningshq.creaseos.player.Player;
 import com.inningshq.creaseos.player.PlayerAccess;
+import com.inningshq.creaseos.player.PlayerRepository;
 import com.inningshq.creaseos.roster.AffiliationTier;
 import com.inningshq.creaseos.roster.OrgRoster;
 import com.inningshq.creaseos.roster.OrgRosterRepository;
@@ -22,6 +23,7 @@ import com.inningshq.creaseos.tournament.TournamentDtos.CreateTournamentRequest;
 import com.inningshq.creaseos.tournament.TournamentDtos.FixtureView;
 import com.inningshq.creaseos.tournament.TournamentDtos.MatchView;
 import com.inningshq.creaseos.tournament.TournamentDtos.SquadPlayerView;
+import com.inningshq.creaseos.tournament.TournamentDtos.TeamSummary;
 import com.inningshq.creaseos.tournament.TournamentDtos.TeamView;
 import com.inningshq.creaseos.tournament.TournamentDtos.TournamentView;
 import com.inningshq.creaseos.tournament.TournamentRepositories.MatchRepository;
@@ -66,11 +68,12 @@ public class TournamentService {
 	private final PlayerAccess playerAccess;
 	private final OrgRosterRepository rosters;
 	private final UserRepository users;
+	private final PlayerRepository players;
 
 	public TournamentService(TournamentRepository tournaments, TeamRepository teams, SquadRepository squads,
 			MatchRepository matches, VenueRepository venues, OrgRepository orgs, SeasonRepository seasons,
 			OrgClosureRepository closure, OrgScopeEvaluator scope, PlayerAccess playerAccess,
-			OrgRosterRepository rosters, UserRepository users) {
+			OrgRosterRepository rosters, UserRepository users, PlayerRepository players) {
 		this.tournaments = tournaments;
 		this.teams = teams;
 		this.squads = squads;
@@ -83,6 +86,7 @@ public class TournamentService {
 		this.playerAccess = playerAccess;
 		this.rosters = rosters;
 		this.users = users;
+		this.players = players;
 	}
 
 	// ---- tournaments -------------------------------------------------------------------------------------------
@@ -173,6 +177,49 @@ public class TournamentService {
 		return TournamentView.of(tournaments.saveAndFlush(t));
 	}
 
+	// ---- organiser reads ----------------------------------------------------------------------------------------
+
+	/** Tournaments hosted at or below an organization, drafts included. */
+	@Transactional(readOnly = true)
+	public List<TournamentView> hosted(UUID orgId, UUID callerId) {
+		scope.requireManageInstitution(callerId, orgId);
+		return tournaments.findHostedWithin(orgId).stream().map(TournamentView::of).toList();
+	}
+
+	@Transactional(readOnly = true)
+	public TournamentView view(UUID id, UUID callerId) {
+		Tournament t = load(id);
+		requireVisible(callerId, t);
+		return TournamentView.of(t);
+	}
+
+	@Transactional(readOnly = true)
+	public List<TeamSummary> teamsOf(UUID tournamentId, UUID callerId) {
+		Tournament t = load(tournamentId);
+		requireVisible(callerId, t);
+		List<TournamentTeam> found = teams.findByTournamentId(tournamentId);
+		Map<UUID, String> orgNames = orgs.findAllById(found.stream().map(TournamentTeam::getRepresentingOrgId).toList())
+				.stream().collect(Collectors.toMap(Organization::getId, Organization::getName));
+		return found.stream()
+				.sorted(java.util.Comparator.comparing(TournamentTeam::getTeamName, String.CASE_INSENSITIVE_ORDER))
+				.map(x -> new TeamSummary(x.getId(), tournamentId, x.getRepresentingOrgId(),
+						orgNames.get(x.getRepresentingOrgId()), x.getTeamName(), x.getGroupName(),
+						squads.countByIdTeamId(x.getId())))
+				.toList();
+	}
+
+	/** Published tournaments are public anyway; a draft is for its host and the institutions already entered. */
+	private void requireVisible(UUID callerId, Tournament t) {
+		if (t.getStatus() != TournamentStatus.DRAFT || scope.canManageInstitution(callerId, t.getHostOrgId())) {
+			return;
+		}
+		boolean entered = teams.findByTournamentId(t.getId()).stream()
+				.anyMatch(x -> scope.canManageInstitution(callerId, x.getRepresentingOrgId()));
+		if (!entered) {
+			throw OrgScopeEvaluator.forbidden();
+		}
+	}
+
 	// ---- teams --------------------------------------------------------------------------------------------------
 
 	/** The host registers teams at any time before the event closes; an institution may enter itself once registration is open. */
@@ -247,7 +294,7 @@ public class TournamentService {
 		sp.setCaptain(captain);
 		sp.setWicketKeeper(Boolean.TRUE.equals(req.wicketKeeper()));
 		squads.saveAndFlush(sp);
-		return new SquadPlayerView(p.getId(), sp.isCaptain(), sp.isWicketKeeper());
+		return squadViews(List.of(sp)).get(0);
 	}
 
 	@Transactional(readOnly = true)
@@ -255,8 +302,18 @@ public class TournamentService {
 		Tournament t = load(tournamentId);
 		TournamentTeam team = loadTeam(tournamentId, teamId);
 		requireTeamAccess(callerId, t, team);
-		return squads.findByIdTeamId(teamId).stream()
-				.map(s -> new SquadPlayerView(s.getId().getPlayerId(), s.isCaptain(), s.isWicketKeeper())).toList();
+		return squadViews(squads.findByIdTeamId(teamId));
+	}
+
+	private List<SquadPlayerView> squadViews(List<SquadPlayer> entries) {
+		Map<UUID, PlayerRepository.NameRow> names = entries.isEmpty() ? Map.of()
+				: players.namesOf(entries.stream().map(s -> s.getId().getPlayerId()).toList()).stream()
+						.collect(Collectors.toMap(PlayerRepository.NameRow::getId, Function.identity()));
+		return entries.stream().map(s -> {
+			PlayerRepository.NameRow n = names.get(s.getId().getPlayerId());
+			return new SquadPlayerView(s.getId().getPlayerId(), s.isCaptain(), s.isWicketKeeper(),
+					n == null ? null : n.getName(), n == null ? null : n.getCode(), n == null ? null : n.getKycStatus());
+		}).toList();
 	}
 
 	@Transactional
@@ -367,6 +424,18 @@ public class TournamentService {
 	public List<FixtureView> publicFixtures(UUID tournamentId) {
 		Tournament t = tournaments.findById(tournamentId).filter(x -> x.getStatus() != TournamentStatus.DRAFT)
 				.orElseThrow(() -> notFound("Tournament"));
+		return fixturesFor(t);
+	}
+
+	/** The same fixture rows for organisers, who also need them while the tournament is still a draft. */
+	@Transactional(readOnly = true)
+	public List<FixtureView> fixtures(UUID tournamentId, UUID callerId) {
+		Tournament t = load(tournamentId);
+		requireVisible(callerId, t);
+		return fixturesFor(t);
+	}
+
+	private List<FixtureView> fixturesFor(Tournament t) {
 		Map<UUID, TournamentTeam> byId = teams.findByTournamentId(t.getId()).stream()
 				.collect(Collectors.toMap(TournamentTeam::getId, Function.identity()));
 		Map<UUID, Venue> venueById = venues.findAllById(matches.findByTournamentIdOrderByScheduledStartAsc(t.getId()).stream()

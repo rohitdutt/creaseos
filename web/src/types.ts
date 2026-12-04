@@ -32,6 +32,8 @@ export interface Tournament {
   format: string;
   ballType: string | null;
   oversPerInnings: number | null;
+  kycPolicy: string;
+  squadRules: { players_per_side: number; max_squad_size: number };
   startDate: string | null;
   endDate: string | null;
   status: string;
@@ -145,6 +147,9 @@ export interface Roster {
   seasonLabel: string;
   ageGroup: string;
   status: string;
+  seasonId: string;
+  playerName: string | null;
+  playerCode: string | null;
 }
 
 export interface Balances {
@@ -159,6 +164,7 @@ export interface Season {
   name: string;
   startDate: string;
   endDate: string;
+  ageCutoffDate: string;
   active: boolean | null;
 }
 
@@ -174,6 +180,42 @@ export interface SquadPlayer {
   playerId: string;
   captain: boolean;
   wicketKeeper: boolean;
+  playerName: string | null;
+  playerCode: string | null;
+  kycStatus: string | null;
+}
+
+export interface TeamSummary extends Team {
+  representingOrgName: string;
+  squadSize: number;
+}
+
+export interface PlayerListItem {
+  id: string;
+  playerCode: string;
+  fullName: string;
+  dateOfBirth: string;
+  gender: string;
+  wicketKeeper: boolean;
+  kycStatus: string;
+}
+
+export interface Player extends PlayerListItem {
+  phone: string;
+  battingStyle: string | null;
+  bowlingStyle: string | null;
+  aadhaarLast4: string | null;
+  kycRejectionReason: string | null;
+  orgIds: string[];
+}
+
+export interface PlayerDocument {
+  id: string;
+  docType: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  verified: boolean;
+  uploadedAt: string;
 }
 
 export interface PlayerSummary {

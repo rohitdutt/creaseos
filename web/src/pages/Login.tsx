@@ -10,6 +10,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -26,16 +27,18 @@ export default function Login() {
   }
 
   return (
-    <section className="narrow">
+    <section className="narrow panel">
       <h1>Sign in</h1>
+      <p className="muted">Manage players, teams, tournaments and live scoring.</p>
       <form onSubmit={submit}>
         <label>Phone (+91…) or email
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
         </label>
         <label>Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
-        {error && <p className="error" role="alert">{error}</p>}
+        <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password</label>
+        {error && <p className="alert" role="alert">{error}</p>}
         <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
     </section>

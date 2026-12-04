@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -75,10 +76,12 @@ public class SeasonController {
 	}
 
 	@GetMapping
-	public ApiResponse<List<SeasonView>> list(@PathVariable UUID orgId, @AuthenticationPrincipal Jwt jwt) {
+	public ApiResponse<List<SeasonView>> list(@PathVariable UUID orgId,
+			@RequestParam(defaultValue = "false") boolean includeParents, @AuthenticationPrincipal Jwt jwt) {
 		if (!scope.canView(UUID.fromString(jwt.getSubject()), orgId)) {
 			throw OrgScopeEvaluator.forbidden();
 		}
-		return ApiResponse.ok(seasons.findByOrgIdOrderByStartDateDesc(orgId).stream().map(SeasonView::of).toList());
+		List<Season> found = includeParents ? seasons.findUsableBy(orgId) : seasons.findByOrgIdOrderByStartDateDesc(orgId);
+		return ApiResponse.ok(found.stream().map(SeasonView::of).toList());
 	}
 }

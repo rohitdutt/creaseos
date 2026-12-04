@@ -39,6 +39,11 @@ public final class PlayerDtos {
 			boolean wicketKeeper) {
 	}
 
+	/** Row of an institution's player list: enough to pick a player, no contact details or documents. */
+	public record PlayerListItem(UUID id, String playerCode, String fullName, LocalDate dateOfBirth, Gender gender,
+			boolean wicketKeeper, KycStatus kycStatus) {
+	}
+
 	public record PresignUploadRequest(@NotNull DocType docType, @NotBlank @Size(max = 100) String mimeType,
 			long fileSizeBytes, @NotBlank @Pattern(regexp = "^[0-9a-fA-F]{64}$", message = "SHA-256 hex digest") String sha256) {
 	}

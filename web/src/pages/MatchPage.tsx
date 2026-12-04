@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { publicGet } from "../api";
-import { Badge } from "../components";
+import { AdminLink, Badge, Ball } from "../components";
 import { label } from "../format";
 import type { Innings, Scorecard } from "../types";
 
 /** Live scorecard: first card over plain HTTP, then server-sent events; falls back to polling if the stream drops. */
 export default function MatchPage() {
   const { id = "" } = useParams();
+  const tournamentId = useSearchParams()[0].get("t");
   const [card, setCard] = useState<Scorecard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"live" | "polling">("live");
@@ -61,6 +62,9 @@ export default function MatchPage() {
         <span className="muted">{mode === "live" ? "updating live" : "reconnecting, refreshing every 5 s"}</span>
       </p>
       {card.innings.length === 0 && <p className="muted">The match has not started.</p>}
+      {tournamentId && !card.matchEnded && (
+        <AdminLink to={`/admin/tournaments/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(id)}/score`} text="Score this match" />
+      )}
       {card.innings.map((i) => <InningsView key={i.inningsNo} i={i} live={card.live?.inningsNo === i.inningsNo ? card.live : null} />)}
       {card.warnings.length > 0 && <ul className="warn">{card.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
     </section>
@@ -70,13 +74,19 @@ export default function MatchPage() {
 function InningsView({ i, live }: { i: Innings; live: Scorecard["live"] }) {
   return (
     <article className="innings">
-      <h2>{i.battingTeam} {i.runs}/{i.wickets} <small>({i.overs} ov, RR {i.runRate.toFixed(2)})</small></h2>
+      <div className="scoreboard">
+        <div className="scoreboard-top"><h2>{i.battingTeam}</h2><span>Innings {i.inningsNo}</span></div>
+        <div className="score">
+          <strong>{i.runs}<span>/{i.wickets}</span></strong>
+          <dl><div><dt>Overs</dt><dd>{i.overs}</dd></div><div><dt>Run rate</dt><dd>{i.runRate.toFixed(2)}</dd></div></dl>
+        </div>
+        {live && live.recentBalls.length > 0 && (
+          <div className="over-strip"><span>Recent</span><ol className="balls" aria-label="Recent balls">{live.recentBalls.map((b, k) => <Ball key={k} text={b} />)}</ol></div>
+        )}
+      </div>
       {i.chase && (
-        <p>Needs {i.chase.runsNeeded} from {i.chase.ballsRemaining} balls (target {i.chase.target}
+        <p className="banner">Needs {i.chase.runsNeeded} from {i.chase.ballsRemaining} balls (target {i.chase.target}
           {i.chase.requiredRate !== null ? `, RRR ${i.chase.requiredRate.toFixed(2)}` : ""})</p>
-      )}
-      {live && live.recentBalls.length > 0 && (
-        <p className="balls" aria-label="Recent balls">{live.recentBalls.map((b, k) => <span key={k}>{b}</span>)}</p>
       )}
       <div className="table-wrap">
         <table>
