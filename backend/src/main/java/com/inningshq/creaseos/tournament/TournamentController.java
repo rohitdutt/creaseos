@@ -9,6 +9,7 @@ import com.inningshq.creaseos.tournament.TournamentDtos.FixtureView;
 import com.inningshq.creaseos.tournament.TournamentDtos.MatchView;
 import com.inningshq.creaseos.tournament.TournamentDtos.SquadPlayerView;
 import com.inningshq.creaseos.tournament.TournamentDtos.StatusRequest;
+import com.inningshq.creaseos.tournament.TournamentDtos.TeamSummary;
 import com.inningshq.creaseos.tournament.TournamentDtos.TeamView;
 import com.inningshq.creaseos.tournament.TournamentDtos.TournamentView;
 import jakarta.validation.Valid;
@@ -42,6 +43,26 @@ public class TournamentController {
 	public ResponseEntity<ApiResponse<TournamentView>> create(@Valid @RequestBody CreateTournamentRequest req,
 			@AuthenticationPrincipal Jwt jwt) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(service.create(req, caller(jwt))));
+	}
+
+	@GetMapping("/tournaments")
+	public ApiResponse<List<TournamentView>> hosted(@RequestParam UUID orgId, @AuthenticationPrincipal Jwt jwt) {
+		return ApiResponse.ok(service.hosted(orgId, caller(jwt)));
+	}
+
+	@GetMapping("/tournaments/{id}")
+	public ApiResponse<TournamentView> view(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+		return ApiResponse.ok(service.view(id, caller(jwt)));
+	}
+
+	@GetMapping("/tournaments/{id}/teams")
+	public ApiResponse<List<TeamSummary>> teams(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+		return ApiResponse.ok(service.teamsOf(id, caller(jwt)));
+	}
+
+	@GetMapping("/tournaments/{id}/fixtures")
+	public ApiResponse<List<FixtureView>> fixtures(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+		return ApiResponse.ok(service.fixtures(id, caller(jwt)));
 	}
 
 	@PatchMapping("/tournaments/{id}/status")

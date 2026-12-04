@@ -40,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 class NoticesAndOutboxTests {
 
 	@Autowired
+	com.inningshq.creaseos.security.PlatformAdmins platformAdmins;
+	@Autowired
 	MockMvc mvc;
 	@Autowired
 	OrgService orgService;
@@ -168,6 +170,7 @@ class NoticesAndOutboxTests {
 		TestUser root = api.registerAndLogin("Platform Admin");
 		grant(admin, mpca, Role.ORG_ADMIN);
 		grant(root, mpca, Role.SUPER_ADMIN);
+		platformAdmins.add(root.id());
 
 		api.postJson("/api/v1/notices", notice(mpca.toString(), "Hello", "NEWS", ""), admin).andExpect(status().isCreated());
 		assertThat(outbox.findAll().stream().filter(e -> "NOTICE_PUBLISHED".equals(e.getEventType()) && "PENDING".equals(e.getStatus())).count()).isEqualTo(1);

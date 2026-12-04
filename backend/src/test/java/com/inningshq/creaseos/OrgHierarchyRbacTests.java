@@ -40,6 +40,8 @@ class OrgHierarchyRbacTests {
 	OrgClosureRepository closure;
 	@Autowired
 	OrgMembershipRepository memberships;
+	@Autowired
+	com.inningshq.creaseos.security.PlatformAdmins platformAdmins;
 
 	UUID org(String code, OrgType type, UUID parent) {
 		return orgService.createUnchecked(new CreateOrgRequest(code, code, type, parent, "Indore", null, null)).id();
@@ -140,7 +142,7 @@ class OrgHierarchyRbacTests {
 	}
 
 	@Test
-	void topLevelOrgsNeedSuperAdminAndChildrenNeedAdminOfParent() throws Exception {
+	void topLevelOrgsNeedPlatformAdminAndChildrenNeedAdminOfParent() throws Exception {
 		ApiTestSupport api = new ApiTestSupport(mvc);
 		String s = ApiTestSupport.unique("c");
 		UUID idca = org("idca_" + s, OrgType.DIVISION, null);
@@ -153,6 +155,8 @@ class OrgHierarchyRbacTests {
 		String top = "{\"code\":\"top_" + s + "\",\"name\":\"Top\",\"orgType\":\"STATE\",\"city\":\"Bhopal\"}";
 		api.postJson("/api/v1/orgs", top, nobody).andExpect(status().isForbidden());
 		api.postJson("/api/v1/orgs", top, admin).andExpect(status().isForbidden());
+		api.postJson("/api/v1/orgs", top, superAdmin).andExpect(status().isForbidden());
+		platformAdmins.add(superAdmin.id());
 		api.postJson("/api/v1/orgs", top, superAdmin).andExpect(status().isCreated());
 
 		String child = "{\"code\":\"club_" + s + "\",\"name\":\"Colts\",\"orgType\":\"CLUB\",\"city\":\"Indore\",\"parentOrgId\":\"" + idca + "\"}";

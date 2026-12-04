@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { authGet, authSend, publicGet } from "../api";
+import { Ball } from "../components";
 import { label } from "../format";
 import { useLoad } from "../hooks";
 import {
@@ -8,6 +9,9 @@ import {
   type BallPayload, type ExtraType, type LogEntry, type ScorerState,
 } from "../scorer/queue";
 import type { Fixture, PlayerSummary, Scorecard, SquadPlayer } from "../types";
+import { ErrorText, Icon, PageHeader } from "../ui";
+
+const EXTRAS = [["WIDE", "Wide"], ["NO_BALL", "No ball"], ["BYE", "Bye"], ["LEG_BYE", "Leg bye"]] as const;
 
 const WICKETS = ["BOWLED", "CAUGHT", "LBW", "RUN_OUT", "STUMPED", "HIT_WICKET", "RETIRED_OUT", "OBSTRUCTING_FIELD", "HIT_BALL_TWICE", "TIMED_OUT"];
 
@@ -100,7 +104,16 @@ function ScorerInner({ tournamentId, matchId, fixture }: { tournamentId: string;
   const wkts = live.filter((l) => l.wicket).length;
   const over = Math.floor(legalBalls / 6);
   const ballInOver = (legalBalls % 6) + 1;
-  const recent = live.slice(-8);
+  // Deliveries of the over in progress; just after an over ends, that completed over stays visible.
+  let seen = 0;
+  const overs: LogEntry[][] = [];
+  for (const l of live) {
+    const n = Math.floor(seen / 6);
+    (overs[n] ??= []).push(l);
+    if (l.legal) seen++;
+  }
+  const shownOver = overs[overs.length - 1] ?? [];
+  const overDone = shownOver.filter((l) => l.legal).length === 6;
   const ready = striker && nonStriker && bowler && striker !== nonStriker;
 
   function enqueue(payload: BallPayload, entry: LogEntry) {
@@ -197,90 +210,157 @@ function ScorerInner({ tournamentId, matchId, fixture }: { tournamentId: string;
   }
 
   const rejectedEvent = syncError?.index != null ? state.pending[syncError.index] : undefined;
+  const server = card?.innings.find((i) => i.inningsNo === innings);
+  const battingName = battingHome ? fixture.homeTeam : fixture.awayTeam;
+  const ended = card?.matchEnded || state.log.some((l) => l.kind === "MATCH_END");
+  const runRate = legalBalls ? ((runs * 6) / legalBalls).toFixed(2) : "0.00";
+  const missing = [!striker && "striker", !nonStriker && "non-striker", !bowler && "bowler"].filter(Boolean).join(", ");
+
+  const batterStats = (id: string) => {
+    const b = server?.batting.find((x) => x.playerId === id);
+    return b ? `${b.runs} (${b.balls}) · ${b.fours}×4 · ${b.sixes}×6` : id ? "Yet to face" : "";
+  };
+  const bowlerStats = () => {
+    const b = server?.bowling.find((x) => x.playerId === bowler);
+    return b ? `${b.wickets}/${b.runs} in ${b.overs} ov · econ ${b.economy.toFixed(2)}` : bowler ? "First over" : "";
+  };
 
   return (
-    <section>
-      <p><Link to={`/admin/tournaments/${tournamentId}`}>← Tournament</Link></p>
-      <h1>{fixture.homeTeam} v {fixture.awayTeam}</h1>
-      <p className={online ? "muted" : "error"} role="status">
-        {online ? "Online" : "Offline: scoring is saved on this device and sends when the connection returns"} ·{" "}
-        {state.pending.length} waiting to send{card ? ` · server status ${label(card.status)}` : ""}
-      </p>
+    <section className="scorer">
+      <PageHeader back={{ to: `/admin/tournaments/${tournamentId}`, label: "Tournament" }} title={`${fixture.homeTeam} v ${fixture.awayTeam}`} />
+
+      <div className="scoreboard">
+        <div className="scoreboard-top">
+          <span>{battingName} · Innings {innings}</span>
+          <span className={`sync ${!online ? "off" : state.pending.length ? "busy" : ""}`} role="status">
+            {!online ? `Offline · ${state.pending.length} saved here` : state.pending.length ? `Sending ${state.pending.length}…` : "All balls saved"}
+          </span>
+        </div>
+        <div className="score">
+          <strong>{runs}<span>/{wkts}</span></strong>
+          <dl>
+            <div><dt>Overs</dt><dd>{over}.{legalBalls % 6}</dd></div>
+            <div><dt>Run rate</dt><dd>{runRate}</dd></div>
+            {server?.chase && <div><dt>Need</dt><dd>{server.chase.runsNeeded} off {server.chase.ballsRemaining}</dd></div>}
+          </dl>
+        </div>
+        <div className="over-strip">
+          <span>{overDone ? "Last over" : "This over"}</span>
+          <ol className="balls" aria-label={overDone ? "Last over" : "This over"}>
+            {shownOver.map((l) => <Ball key={l.uuid} text={l.text} />)}
+            {!overDone && Array.from({ length: Math.max(0, 6 - shownOver.filter((l) => l.legal).length) }, (_, k) => <li key={`e${k}`} className="ball empty" aria-hidden="true" />)}
+          </ol>
+        </div>
+      </div>
+
+      {!online && <p className="banner" role="alert">You are offline. Keep scoring: balls are saved on this device and send when the connection returns.</p>}
       {syncError && (
-        <div className="error" role="alert">
-          <p>The server rejected a batch: {syncError.message}</p>
-          {rejectedEvent && <button className="secondary" onClick={discardRejected}>Discard the rejected ball ({rejectedEvent.eventType})</button>}
+        <div className="alert" role="alert">
+          <p>The server rejected a ball: {syncError.message}</p>
+          {rejectedEvent && <button className="secondary" onClick={discardRejected}>Discard the rejected ball</button>}
         </div>
       )}
+      {ended && <p className="notice-good" role="status">This match has ended.</p>}
 
       {state.log.length === 0 && (
-        <fieldset>
-          <legend>Toss (once, before the first ball)</legend>
-          {[fixture.homeTeamId, fixture.awayTeamId].map((id) => (
-            <p key={id}>
-              {id === fixture.homeTeamId ? fixture.homeTeam : fixture.awayTeam} won and chose{" "}
-              <button onClick={() => toss(id, "BAT")}>Bat</button>{" "}
-              <button className="secondary" onClick={() => toss(id, "BOWL")}>Bowl</button>
-            </p>
-          ))}
+        <section className="panel" aria-labelledby="toss-h">
+          <h2 id="toss-h">Toss</h2>
+          <p className="muted">Record it once, before the first ball. Who won, and what did they choose?</p>
+          <div className="grid2">
+            {[fixture.homeTeamId, fixture.awayTeamId].map((id) => {
+              const name = id === fixture.homeTeamId ? fixture.homeTeam : fixture.awayTeam;
+              return (
+                <div key={id} className="toss">
+                  <strong>{name}</strong>
+                  <div className="actions">
+                    <button className="secondary" aria-label={`${name} won and chose to bat`} onClick={() => toss(id, "BAT")}>Chose to bat</button>
+                    <button className="secondary" aria-label={`${name} won and chose to bowl`} onClick={() => toss(id, "BOWL")}>Chose to bowl</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
           {tossMsg && <p role="status">{tossMsg}</p>}
-        </fieldset>
+        </section>
       )}
 
-      <h2>Innings {innings}: {runs}/{wkts} <small>({over}.{legalBalls % 6} ov)</small></h2>
-      <p className="balls" aria-label="Recent balls">{recent.map((l) => <span key={l.uuid}>{l.text}</span>)}</p>
+      <div className="console">
+        <section className="panel" aria-labelledby="crease-h">
+          <div className="toolbar">
+            <h2 id="crease-h">At the crease</h2>
+            <button className="secondary" onClick={() => { setStriker(nonStriker); setNonStriker(striker); }}>Swap ends</button>
+          </div>
+          <PlayerSelect label="Striker" tag="On strike" note={batterStats(striker)} value={striker} onChange={setStriker} players={batters.data ?? []} exclude={[nonStriker]} />
+          <PlayerSelect label="Non-striker" note={batterStats(nonStriker)} value={nonStriker} onChange={setNonStriker} players={batters.data ?? []} exclude={[striker]} />
+          <PlayerSelect label="Bowler" note={bowlerStats()} value={bowler} onChange={setBowler} players={bowlers.data ?? []} exclude={[]} />
+          <ErrorText message={batters.error ?? bowlers.error} />
+        </section>
 
-      <div className="grid3">
-        <PlayerSelect label="Striker" value={striker} onChange={setStriker} players={batters.data ?? []} exclude={[nonStriker]} />
-        <PlayerSelect label="Non-striker" value={nonStriker} onChange={setNonStriker} players={batters.data ?? []} exclude={[striker]} />
-        <PlayerSelect label="Bowler" value={bowler} onChange={setBowler} players={bowlers.data ?? []} exclude={[]} />
+        <section className="panel pad" aria-labelledby="pad-h">
+          <h2 id="pad-h">This ball</h2>
+          <p className={ready ? "pad-hint" : "pad-hint need"} role="status">
+            {ready ? "Tap the runs. Add an extra or a wicket first if there was one."
+              : missing ? `Choose the ${missing} to start scoring.` : "Striker and non-striker must be different players."}
+          </p>
+          <div className="toggles" role="group" aria-label="Extra">
+            {EXTRAS.map(([x, text]) => (
+              <button key={x} className="toggle" aria-pressed={pendingExtra === x} onClick={() => setPendingExtra(pendingExtra === x ? null : x)}>{text}</button>
+            ))}
+            <button className="toggle out" aria-pressed={wicketOn} onClick={() => setWicketOn(!wicketOn)}>Wicket</button>
+          </div>
+          {wicketOn && (
+            <div className="grid2 wicket-box">
+              <label>How out
+                <select value={wicketType} onChange={(e) => setWicketType(e.target.value)}>
+                  {WICKETS.map((w) => <option key={w} value={w}>{label(w)}</option>)}
+                </select>
+              </label>
+              <label>Who is out
+                <select value={dismissed} onChange={(e) => setDismissed(e.target.value as "striker" | "nonStriker")}>
+                  <option value="striker">{striker ? nameOf(striker) : "Striker"}</option>
+                  <option value="nonStriker">{nonStriker ? nameOf(nonStriker) : "Non-striker"}</option>
+                </select>
+              </label>
+            </div>
+          )}
+          <div className="keypad" role="group" aria-label="Runs">
+            {[0, 1, 2, 3, 4, 5, 6].map((r) => {
+              const bye = pendingExtra === "BYE" || pendingExtra === "LEG_BYE";
+              return (
+                <button key={r} className={`key ${r === 4 ? "four" : r === 6 ? "six" : ""}`} disabled={!ready || (bye && r === 0)} onClick={() => score(r)}>
+                  <strong>{r}</strong>
+                  <small>{pendingExtra ? { WIDE: "wide +", NO_BALL: "no ball", BYE: "byes", LEG_BYE: "leg byes" }[pendingExtra] : r === 0 ? "dot" : r === 4 ? "four" : r === 6 ? "six" : r === 1 ? "run" : "runs"}</small>
+                </button>
+              );
+            })}
+            <button className="key undo" onClick={undo} disabled={!live.length}><Icon name="back" /><small>Undo</small></button>
+          </div>
+        </section>
       </div>
-      <p><button className="secondary" onClick={() => { setStriker(nonStriker); setNonStriker(striker); }}>Swap ends</button></p>
-      {!ready && <p className="muted">Pick a striker, non-striker and bowler to score.</p>}
 
-      <div className="chips" role="group" aria-label="Extra">
-        {(["WIDE", "NO_BALL", "BYE", "LEG_BYE"] as const).map((x) => (
-          <button key={x} className={pendingExtra === x ? "" : "secondary"} onClick={() => setPendingExtra(pendingExtra === x ? null : x)}>
-            {{ WIDE: "Wide", NO_BALL: "No ball", BYE: "Bye", LEG_BYE: "Leg bye" }[x]}
-          </button>
-        ))}
-        <button className={wicketOn ? "danger" : "secondary"} onClick={() => setWicketOn(!wicketOn)}>Wicket</button>
+      <div className="match-controls">
+        {state.pending.length > 0 && <button className="secondary" onClick={() => void sync()}>Send now</button>}
+        <span />
+        <button className="secondary" onClick={endInnings}>End innings</button>
+        <button className="outline-danger" onClick={endMatch}>End match</button>
       </div>
-      {wicketOn && (
-        <p>
-          <select value={wicketType} onChange={(e) => setWicketType(e.target.value)} aria-label="How out">
-            {WICKETS.map((w) => <option key={w} value={w}>{label(w)}</option>)}
-          </select>{" "}
-          <select value={dismissed} onChange={(e) => setDismissed(e.target.value as "striker" | "nonStriker")} aria-label="Who is out">
-            <option value="striker">{striker ? nameOf(striker) : "Striker"} out</option>
-            <option value="nonStriker">{nonStriker ? nameOf(nonStriker) : "Non-striker"} out</option>
-          </select>
-        </p>
-      )}
-      <div className="keypad">
-        {[0, 1, 2, 3, 4, 5, 6].map((r) => (
-          <button key={r} disabled={!ready} onClick={() => score(r)}>{pendingExtra === "WIDE" ? `Wd+${r}` : r}</button>
-        ))}
-      </div>
-      <p>
-        <button className="secondary" onClick={undo} disabled={!live.length}>Undo last ball</button>{" "}
-        <button className="secondary" onClick={endInnings}>End innings</button>{" "}
-        <button className="secondary" onClick={endMatch}>End match</button>{" "}
-        <button className="secondary" onClick={() => void sync()}>Send now</button>
-      </p>
     </section>
   );
 }
 
-function PlayerSelect({ label: text, value, onChange, players, exclude }: {
-  label: string; value: string; onChange: (v: string) => void; players: PlayerSummary[]; exclude: string[];
+function PlayerSelect({ label: text, tag, note, value, onChange, players, exclude }: {
+  label: string; tag?: string; note: string; value: string; onChange: (v: string) => void; players: PlayerSummary[]; exclude: string[];
 }) {
   return (
-    <label>{text}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Choose…</option>
-        {players.filter((p) => !exclude.includes(p.id) || p.id === value).map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
-      </select>
-    </label>
+    <div className={`crease ${tag ? "strike" : ""} ${value ? "" : "unset"}`}>
+      <label>
+        <span>{text}{tag && <em>{tag}</em>}</span>
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Choose {text.toLowerCase()}</option>
+          {players.filter((p) => !exclude.includes(p.id) || p.id === value).map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
+        </select>
+      </label>
+      {note && <small>{note}</small>}
+    </div>
   );
 }

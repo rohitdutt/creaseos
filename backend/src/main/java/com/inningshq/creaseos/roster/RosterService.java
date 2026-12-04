@@ -7,6 +7,7 @@ import com.inningshq.creaseos.org.OrgRepository;
 import com.inningshq.creaseos.player.AgeGroup;
 import com.inningshq.creaseos.player.Player;
 import com.inningshq.creaseos.player.PlayerAccess;
+import com.inningshq.creaseos.player.PlayerRepository;
 import com.inningshq.creaseos.player.PlayerService;
 import com.inningshq.creaseos.season.Season;
 import com.inningshq.creaseos.season.SeasonRepository;
@@ -14,8 +15,11 @@ import com.inningshq.creaseos.security.OrgScopeEvaluator;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,11 +37,8 @@ public class RosterService {
 	}
 
 	public record RosterView(UUID id, UUID playerId, UUID memberOrgId, AffiliationTier affiliationTier, UUID seasonId,
-			String seasonLabel, AgeGroup ageGroup, RosterStatus status, UUID approvedBy) {
-		static RosterView of(OrgRoster r) {
-			return new RosterView(r.getId(), r.getPlayerId(), r.getMemberOrgId(), r.getAffiliationTier(),
-					r.getSeasonId(), r.getSeasonLabel(), r.getAgeGroup(), r.getStatus(), r.getApprovedBy());
-		}
+			String seasonLabel, AgeGroup ageGroup, RosterStatus status, UUID approvedBy, String playerName,
+			String playerCode) {
 	}
 
 	private static final Set<RosterStatus> ACTIVE = Set.of(RosterStatus.SUBMITTED, RosterStatus.APPROVED);
@@ -49,10 +50,11 @@ public class RosterService {
 	private final OrgScopeEvaluator scope;
 	private final PlayerAccess playerAccess;
 	private final PlayerService playerService;
+	private final PlayerRepository players;
 
 	public RosterService(OrgRosterRepository rosters, OrgRepository orgs, SeasonRepository seasons,
 			OrgClosureRepository closure, OrgScopeEvaluator scope, PlayerAccess playerAccess,
-			PlayerService playerService) {
+			PlayerService playerService, PlayerRepository players) {
 		this.rosters = rosters;
 		this.orgs = orgs;
 		this.seasons = seasons;
@@ -60,6 +62,7 @@ public class RosterService {
 		this.scope = scope;
 		this.playerAccess = playerAccess;
 		this.playerService = playerService;
+		this.players = players;
 	}
 
 	@Transactional
@@ -97,7 +100,7 @@ public class RosterService {
 		r.setSeasonLabel(season.getName());
 		r.setAgeGroup(req.ageGroup());
 		try {
-			return RosterView.of(rosters.saveAndFlush(r));
+			return view(rosters.saveAndFlush(r));
 		} catch (DataIntegrityViolationException e) {
 			throw conflict();
 		}
@@ -111,7 +114,24 @@ public class RosterService {
 		return rosters.findByMemberOrgIdOrderByCreatedAtAsc(orgId).stream()
 				.filter(r -> seasonId == null || r.getSeasonId().equals(seasonId))
 				.filter(r -> tier == null || r.getAffiliationTier() == tier)
-				.filter(r -> ageGroup == null || r.getAgeGroup() == ageGroup).map(RosterView::of).toList();
+				.filter(r -> ageGroup == null || r.getAgeGroup() == ageGroup)
+				.collect(Collectors.collectingAndThen(Collectors.toList(), this::views));
+	}
+
+	private RosterView view(OrgRoster r) {
+		return views(List.of(r)).get(0);
+	}
+
+	private List<RosterView> views(List<OrgRoster> entries) {
+		Map<UUID, PlayerRepository.NameRow> names = entries.isEmpty() ? Map.of()
+				: players.namesOf(entries.stream().map(OrgRoster::getPlayerId).collect(Collectors.toSet())).stream()
+						.collect(Collectors.toMap(PlayerRepository.NameRow::getId, Function.identity()));
+		return entries.stream().map(r -> {
+			PlayerRepository.NameRow n = names.get(r.getPlayerId());
+			return new RosterView(r.getId(), r.getPlayerId(), r.getMemberOrgId(), r.getAffiliationTier(),
+					r.getSeasonId(), r.getSeasonLabel(), r.getAgeGroup(), r.getStatus(), r.getApprovedBy(),
+					n == null ? null : n.getName(), n == null ? null : n.getCode());
+		}).toList();
 	}
 
 	/** Approver: administrators over the org; a school may also approve its own school side. */
@@ -128,7 +148,7 @@ public class RosterService {
 			Player p = playerAccess.load(r.getPlayerId());
 			playerService.addPlayerMembership(p.getUserId(), r.getMemberOrgId(), callerId);
 		}
-		return RosterView.of(r);
+		return view(r);
 	}
 
 	@Transactional
@@ -139,7 +159,7 @@ public class RosterService {
 		}
 		r.setStatus(RosterStatus.REJECTED);
 		r.setApprovedBy(callerId);
-		return RosterView.of(rosters.saveAndFlush(r));
+		return view(rosters.saveAndFlush(r));
 	}
 
 	private OrgRoster loadDecidable(UUID rosterId, UUID callerId) {

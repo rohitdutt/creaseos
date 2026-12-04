@@ -4,6 +4,7 @@ import com.inningshq.creaseos.common.ApiResponse;
 import com.inningshq.creaseos.player.PlayerDtos.CreatePlayerRequest;
 import com.inningshq.creaseos.player.PlayerDtos.DocumentView;
 import com.inningshq.creaseos.player.PlayerDtos.KycRequest;
+import com.inningshq.creaseos.player.PlayerDtos.PlayerListItem;
 import com.inningshq.creaseos.player.PlayerDtos.PlayerView;
 import com.inningshq.creaseos.player.PlayerDtos.PresignUploadRequest;
 import com.inningshq.creaseos.player.PlayerDtos.PresignUploadResponse;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -40,6 +42,12 @@ public class PlayerController {
 	public ResponseEntity<ApiResponse<PlayerView>> create(@Valid @RequestBody CreatePlayerRequest req,
 			@AuthenticationPrincipal Jwt jwt) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(players.register(req, caller(jwt))));
+	}
+
+	@GetMapping
+	public ApiResponse<List<PlayerListItem>> list(@RequestParam UUID orgId, @RequestParam(required = false) String q,
+			@AuthenticationPrincipal Jwt jwt) {
+		return ApiResponse.ok(players.list(orgId, q, caller(jwt)));
 	}
 
 	@GetMapping("/{id}")

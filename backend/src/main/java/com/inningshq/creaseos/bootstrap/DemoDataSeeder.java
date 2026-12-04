@@ -12,6 +12,7 @@ import com.inningshq.creaseos.season.Season;
 import com.inningshq.creaseos.season.SeasonRepository;
 import com.inningshq.creaseos.security.OrgMembership;
 import com.inningshq.creaseos.security.OrgMembershipRepository;
+import com.inningshq.creaseos.security.PlatformAdmins;
 import com.inningshq.creaseos.security.Role;
 import com.inningshq.creaseos.tournament.BallType;
 import com.inningshq.creaseos.tournament.CompetitionLevel;
@@ -56,10 +57,11 @@ public class DemoDataSeeder implements ApplicationRunner {
 	private final PlayerService players;
 	private final PasswordEncoder encoder;
 	private final TransactionTemplate tx;
+	private final PlatformAdmins platformAdmins;
 
 	public DemoDataSeeder(@Value("${DEMO_PASSWORD:}") String configuredPassword, OrgRepository orgs, OrgService orgService,
 			UserRepository users, OrgMembershipRepository memberships, SeasonRepository seasons, TournamentService tournaments,
-			PlayerService players, PasswordEncoder encoder, TransactionTemplate tx) {
+			PlayerService players, PasswordEncoder encoder, TransactionTemplate tx, PlatformAdmins platformAdmins) {
 		this.configuredPassword = configuredPassword;
 		this.orgs = orgs;
 		this.orgService = orgService;
@@ -70,6 +72,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		this.players = players;
 		this.encoder = encoder;
 		this.tx = tx;
+		this.platformAdmins = platformAdmins;
 	}
 
 	@Override
@@ -92,7 +95,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		UUID school1 = org("dps_indore", "Demo Public School Indore", OrgType.SCHOOL, idca);
 		UUID school2 = org("st_paul_indore", "St Paul Demo School Indore", OrgType.SCHOOL, idca);
 
-		user("+919000000001", "Demo MPCA Admin", password, mpca, Role.SUPER_ADMIN);
+		platformAdmins.add(user("+919000000001", "Demo MPCA Admin", password, mpca, Role.SUPER_ADMIN));
 		UUID idcaAdmin = user("+919000000002", "Demo IDCA Admin", password, idca, Role.ORG_ADMIN);
 		UUID clubMgr = user("+919000000003", "Demo Club Manager", password, club1, Role.CLUB_MANAGER);
 		UUID coordinator = user("+919000000004", "Demo School Coordinator", password, school1, Role.SCHOOL_COORDINATOR);

@@ -1,38 +1,33 @@
 import { useState } from "react";
-import { Link, Navigate, Outlet, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { authGet, authSend, download } from "../api";
 import { useAuth } from "../auth";
 import { State } from "../components";
+import { useOrgs } from "../domain";
 import { label, rupees } from "../format";
 import { useLoad } from "../hooks";
 import type { Balances, OrgNode, Roster } from "../types";
 import NoticeEditor from "./NoticeEditor";
 import { TournamentsTab } from "./AdminTournament";
+import { PlayersTab } from "./Players";
+import { Empty, Icon, PageHeader, Status } from "../ui";
 
 export function AdminLayout() {
-  const { me, loading, logout } = useAuth();
+  const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <p className="muted">Loading…</p>;
   if (!me) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
-  return (
-    <section>
-      <div className="adminbar">
-        <span>{me.user.fullName}</span>
-        <nav>
-          <Link to="/admin">Organisations</Link>
-          <button className="link" onClick={logout}>Sign out</button>
-        </nav>
-      </div>
-      <Outlet />
-    </section>
-  );
+  return <Outlet />;
 }
 
 function Tree({ node, depth }: { node: OrgNode; depth: number }) {
   return (
     <li>
-      <Link to={`/admin/orgs/${node.id}`}>{node.name}</Link>{" "}
-      <span className="muted">{label(node.orgType)} · {node.city ?? ""}{node.status !== "ACTIVE" ? ` · ${label(node.status)}` : ""}</span>
+      <Link className="org" to={`/admin/orgs/${node.id}`}>
+        <span className="avatar" aria-hidden="true">{node.name.charAt(0).toUpperCase()}</span>
+        <span><strong>{node.name}</strong><small>{[label(node.orgType), node.city, node.status !== "ACTIVE" && label(node.status)].filter(Boolean).join(" · ")}</small></span>
+        <Icon name="arrow" />
+      </Link>
       {node.children.length > 0 && <ul>{node.children.map((c) => <Tree key={c.id} node={c} depth={depth + 1} />)}</ul>}
     </li>
   );
@@ -53,19 +48,25 @@ export function OrgTree() {
   );
 }
 
+const TABS = ["players", "tournaments", "rosters", "notices", "finance"] as const;
+
 export function OrgDetail() {
   const { orgId = "" } = useParams();
-  const [tab, setTab] = useState<"rosters" | "tournaments" | "notices" | "finance">("rosters");
+  const [params, setParams] = useSearchParams();
+  const org = useOrgs().data?.find((o) => o.id === orgId);
+  const tab = TABS.find((t) => t === params.get("tab")) ?? "players";
   return (
     <>
-      <p><Link to="/admin">← Organisations</Link></p>
-      <div className="tabs" role="tablist">
-        {(["rosters", "tournaments", "notices", "finance"] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label(k)}</button>
+      <PageHeader back={{ to: "/admin", label: "Organisations" }} title={org?.name ?? "Organisation"}
+        meta={org ? [label(org.orgType), org.city].filter(Boolean).join(" · ") : undefined} />
+      <div className="tabs" role="group" aria-label="Sections">
+        {TABS.map((k) => (
+          <button key={k} aria-pressed={tab === k} onClick={() => setParams({ tab: k }, { replace: true })}>{label(k)}</button>
         ))}
       </div>
+      {tab === "players" && <PlayersTab key={orgId} orgId={orgId} />}
+      {tab === "tournaments" && <TournamentsTab key={orgId} orgId={orgId} />}
       {tab === "rosters" && <Rosters orgId={orgId} />}
-      {tab === "tournaments" && <TournamentsTab orgId={orgId} />}
       {tab === "notices" && <NoticeEditor orgId={orgId} />}
       {tab === "finance" && <Finance orgId={orgId} />}
     </>
@@ -89,17 +90,17 @@ function Rosters({ orgId }: { orgId: string }) {
   return (
     <State loading={loading} error={error}>
       {err && <p className="error" role="alert">{err}</p>}
-      {data?.length === 0 && <p className="muted">No roster entries.</p>}
-      <div className="table-wrap">
+      {data?.length === 0 && <Empty title="No roster entries"><span>Add a player to a season from their page in the Players tab.</span></Empty>}
+      <div className="table-wrap" hidden={!data?.length}>
         <table>
           <thead><tr><th>Player</th><th>Tier</th><th>Season</th><th>Age group</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {data?.map((r) => (
               <tr key={r.id}>
-                <td className="mono">{r.playerId.slice(0, 8)}</td><td>{label(r.affiliationTier)}</td><td>{r.seasonLabel}</td>
-                <td>{label(r.ageGroup)}</td><td>{label(r.status)}</td>
+                <td><Link to={`/admin/orgs/${orgId}/players/${r.playerId}?step=roster`}>{r.playerName ?? r.playerCode}</Link><br /><small className="muted mono">{r.playerCode}</small></td><td>{label(r.affiliationTier)}</td><td>{r.seasonLabel}</td>
+                <td>{label(r.ageGroup)}</td><td><Status value={r.status} /></td>
                 <td>
-                  {r.status === "PENDING" && (
+                  {(r.status === "SUBMITTED" || r.status === "PENDING") && (
                     <>
                       <button onClick={() => act(r.id, "approve")}>Approve</button>{" "}
                       <button className="secondary" onClick={() => act(r.id, "reject")}>Reject</button>

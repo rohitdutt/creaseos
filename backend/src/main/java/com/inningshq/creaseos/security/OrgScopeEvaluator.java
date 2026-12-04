@@ -51,14 +51,6 @@ public class OrgScopeEvaluator {
 		return has(userId, targetOrgId, EnumSet.of(role), Set.of());
 	}
 
-	/** SUPER_ADMIN at any org: allowed to create top-level organizations. */
-	public boolean isSuperAdminAnywhere(UUID userId) {
-		Number n = (Number) em.createNativeQuery("SELECT COUNT(*) FROM org_memberships "
-				+ "WHERE user_id = :u AND role = 'SUPER_ADMIN' AND status = 'ACTIVE'")
-				.setParameter("u", userId).getSingleResult();
-		return n.longValue() > 0;
-	}
-
 	public void requireAdminister(UUID userId, UUID targetOrgId) {
 		if (!canAdminister(userId, targetOrgId)) {
 			throw forbidden();

@@ -20,6 +20,11 @@ public final class TournamentRepositories {
 				+ "AND (:orgId IS NULL OR t.host_org_id IN (SELECT c.descendant_id FROM org_closure c WHERE c.ancestor_id = :orgId)) "
 				+ "ORDER BY t.created_at DESC", nativeQuery = true)
 		List<Tournament> findPublic(String level, UUID orgId);
+
+		/** Everything, drafts included, hosted at {@code orgId} or below it. */
+		@Query(value = "SELECT t.* FROM tournaments t JOIN org_closure c ON c.descendant_id = t.host_org_id "
+				+ "WHERE c.ancestor_id = :orgId ORDER BY t.created_at DESC", nativeQuery = true)
+		List<Tournament> findHostedWithin(UUID orgId);
 	}
 
 	public interface TeamRepository extends JpaRepository<TournamentTeam, UUID> {

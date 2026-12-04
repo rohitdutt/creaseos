@@ -1,6 +1,7 @@
 package com.inningshq.creaseos.tournament;
 
 import com.inningshq.creaseos.player.AgeGroup;
+import com.inningshq.creaseos.player.KycStatus;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -55,7 +56,13 @@ public final class TournamentDtos {
 		}
 	}
 
-	public record SquadPlayerView(UUID playerId, boolean captain, boolean wicketKeeper) {
+	public record SquadPlayerView(UUID playerId, boolean captain, boolean wicketKeeper, String playerName,
+			String playerCode, KycStatus kycStatus) {
+	}
+
+	/** A team as the organisers see it, with how far its squad has been filled. */
+	public record TeamSummary(UUID id, UUID tournamentId, UUID representingOrgId, String representingOrgName,
+			String teamName, String groupName, long squadSize) {
 	}
 
 	public record CreateMatchRequest(@NotNull UUID homeTeamId, @NotNull UUID awayTeamId, UUID venueId,

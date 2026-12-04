@@ -4,6 +4,7 @@ import com.inningshq.creaseos.common.ApiException;
 import com.inningshq.creaseos.org.OrgRepository;
 import com.inningshq.creaseos.player.PlayerDtos.CreatePlayerRequest;
 import com.inningshq.creaseos.player.PlayerDtos.KycRequest;
+import com.inningshq.creaseos.player.PlayerDtos.PlayerListItem;
 import com.inningshq.creaseos.player.PlayerDtos.PlayerView;
 import com.inningshq.creaseos.player.PlayerDtos.QrVerification;
 import com.inningshq.creaseos.security.OrgMembership;
@@ -16,8 +17,11 @@ import com.inningshq.creaseos.user.UserRepository;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,6 +96,21 @@ public class PlayerService {
 		p = players.saveAndFlush(p);
 		addPlayerMembership(u.getId(), req.orgId(), callerId);
 		return view(p, u);
+	}
+
+	/** Players of an organization and its sub-organizations, for the people who register or select them. */
+	@Transactional(readOnly = true)
+	public List<PlayerListItem> list(UUID orgId, String search, UUID callerId) {
+		if (!scope.canManageInstitution(callerId, orgId) && !scope.canSelect(callerId, orgId)) {
+			throw OrgScopeEvaluator.forbidden();
+		}
+		String q = search == null || search.isBlank() ? null : "%" + search.trim().toLowerCase() + "%";
+		List<Player> found = players.findInOrg(orgId, q);
+		Map<UUID, User> byId = users.findAllById(found.stream().map(Player::getUserId).toList()).stream()
+				.collect(Collectors.toMap(User::getId, Function.identity()));
+		return found.stream().map(p -> new PlayerListItem(p.getId(), p.getPlayerCode(),
+				byId.get(p.getUserId()).getFullName(), p.getDateOfBirth(), p.getGender(), p.isWicketKeeper(),
+				p.getKycStatus())).toList();
 	}
 
 	@Transactional(readOnly = true)

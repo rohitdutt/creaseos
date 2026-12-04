@@ -30,10 +30,15 @@ Tokens are kept in `localStorage`; a 401 triggers one refresh and retry. Anythin
 - Strike rotates on odd runs and at the end of an over; "Swap ends" fixes anything else. After a wicket the scorer picks the new batter.
 - Limits: the queue lives in one browser, so a cleared browser loses unsent balls and two devices scoring one match are not coordinated. Follow-on in multi-day matches is not modelled (the batting side simply alternates). Penalty runs have no button yet.
 
-## Admin forms
-- Organisation page tabs: rosters, tournaments (list of published ones and a create form), notices (publish, edit with the version check), finance.
-- Tournament page: change status, add a team, add or remove squad players by player id, add a match, links to the scorer.
-- The API has no endpoint that lists a draft tournament's teams or details, so the page remembers teams added from this browser and shows fixtures once the tournament is published. A read endpoint for the admin would remove that.
+## Onboarding flows
+- **Player** (organisation page, Players tab): a wizard (who, contact and ID, cricket profile, review) registers the player, then their page walks through documents, verification and the season roster. Steps can be revisited at any time.
+- **Tournament** (Tournaments tab, drafts included): a wizard (basics, format, dates and eligibility, review) creates a draft. Its page has a setup checklist, status actions limited to the allowed transitions, teams with squad progress, and match scheduling.
+- **Team**: a wizard that only offers organisations allowed at the competition level, then opens the squad screen. Players are picked by name, with a hint when the server is likely to refuse one; adding by player code still works.
+- A season can be created inline when an organisation has none of its own or above it (administrators only).
+
+Organiser reads behind these screens: `GET /players?orgId=&q=`, `GET /tournaments?orgId=`, `GET /tournaments/{id}`, `GET /tournaments/{id}/teams`, `GET /tournaments/{id}/fixtures`, `GET /orgs/{orgId}/seasons?includeParents=true`. Squad and roster rows now carry player name and code.
 
 ## Not built yet
-Honorarium and refund screens, venues, player registration with document upload, KYC review, officials pickers by name (matches take ids today), penalty runs in the scorer.
+Honorarium and refund screens, venues, editing a player or team after creation, officials pickers by name (matches take ids today), penalty runs in the scorer.
+
+Document upload sends the file straight to object storage through a presigned URL. With the local compose file that URL points at `http://storage:9000`, which a browser cannot reach, so uploads need an externally reachable storage endpoint (with CORS allowed for the web origin).
