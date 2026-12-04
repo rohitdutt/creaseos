@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { publicGet } from "../api";
-import { Badge } from "../components";
+import { AdminLink, Badge } from "../components";
 import { label } from "../format";
 import type { Innings, Scorecard } from "../types";
 
 /** Live scorecard: first card over plain HTTP, then server-sent events; falls back to polling if the stream drops. */
 export default function MatchPage() {
   const { id = "" } = useParams();
+  const tournamentId = useSearchParams()[0].get("t");
   const [card, setCard] = useState<Scorecard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"live" | "polling">("live");
@@ -61,6 +62,9 @@ export default function MatchPage() {
         <span className="muted">{mode === "live" ? "updating live" : "reconnecting, refreshing every 5 s"}</span>
       </p>
       {card.innings.length === 0 && <p className="muted">The match has not started.</p>}
+      {tournamentId && !card.matchEnded && (
+        <AdminLink to={`/admin/tournaments/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(id)}/score`} text="Score this match" />
+      )}
       {card.innings.map((i) => <InningsView key={i.inningsNo} i={i} live={card.live?.inningsNo === i.inningsNo ? card.live : null} />)}
       {card.warnings.length > 0 && <ul className="warn">{card.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
     </section>

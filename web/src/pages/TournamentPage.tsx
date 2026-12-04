@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { publicGet } from "../api";
-import { Badge, State } from "../components";
+import { AdminLink, Badge, State } from "../components";
 import { dateTime, label, num } from "../format";
 import { useLoad } from "../hooks";
 import type { Fixture, Notice, StandingRow, Tournament } from "../types";
@@ -19,6 +19,7 @@ export default function TournamentPage() {
           <>
             <h1>{t.name}</h1>
             <p className="muted">{label(t.competitionLevel)} · {label(t.ageGroup)} · {label(t.format)} · {label(t.status)}</p>
+            <AdminLink to={`/admin/tournaments/${id}`} text="Manage and score" />
             <div className="tabs" role="tablist">
               {(["fixtures", "standings", "notices"] as const).map((k) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label(k)}</button>
@@ -42,7 +43,7 @@ function Fixtures({ id }: { id: string }) {
       <ul className="cards">
         {data?.map((f) => (
           <li key={f.id}>
-            <Link to={`/matches/${f.id}`}>
+            <Link to={`/matches/${f.id}?t=${id}`}>
               <strong>{f.homeTeam} v {f.awayTeam}</strong>
               <span>{dateTime(f.scheduledStart)}{f.venue ? ` · ${f.venue}` : ""}{f.groupName ? ` · Group ${f.groupName}` : ""}</span>
               <span>

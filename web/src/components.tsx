@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "./auth";
 
 export function State({ loading, error, children }: { loading: boolean; error: string | null; children: ReactNode }) {
   if (loading) return <p className="muted">Loading…</p>;
@@ -8,4 +10,11 @@ export function State({ loading, error, children }: { loading: boolean; error: s
 
 export function Badge({ text, tone }: { text: string; tone?: "live" | "done" | "plain" }) {
   return <span className={`badge ${tone ?? "plain"}`}>{text}</span>;
+}
+
+/** Way from a public page into the organiser screens, shown to administrators. The server still checks each request. */
+export function AdminLink({ to, text }: { to: string; text: string }) {
+  const { me } = useAuth();
+  if (!me?.memberships.some((m) => m.role === "SUPER_ADMIN" || m.role === "ORG_ADMIN")) return null;
+  return <p><Link className="button" to={to}>{text}</Link></p>;
 }
