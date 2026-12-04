@@ -25,6 +25,14 @@ Creates MPCA > IDCA > 2 clubs and 2 schools in Indore, the 2026-27 season, the t
 | +919000000005 | Scorer |
 | +919000000006 | Player (Demo Player) |
 
+### Sample tournament data
+The same profile then adds enough to start a tournament (`SampleTournamentSeeder`): 8 clubs and 8 schools under IDCA, each with 14 verified, rostered players (seniors for clubs, under-12s for schools), 2 grounds, and "IDCA Winter T20 Cup (sample)", open for registration with the 8 club squads filled. Sign in as +919000000002 (IDCA admin). The sample players have no password.
+
+It runs on backend start and is skipped once the sample tournament exists:
+```bash
+docker compose up -d --build backend     # with SPRING_PROFILES_ACTIVE=dev in .env
+```
+
 ## Behind Caddy
 Caddy terminates HTTPS and proxies `/api/*` to the backend. The backend trusts `X-Forwarded-For` only from private-range proxies, so the per-address rate limits see real clients. Live-score streams (`/api/v1/public/matches/{id}/stream`) are proxied unbuffered. Prometheus metrics (`/actuator/prometheus`) are not exposed through Caddy; scrape the backend on the internal network.
 
