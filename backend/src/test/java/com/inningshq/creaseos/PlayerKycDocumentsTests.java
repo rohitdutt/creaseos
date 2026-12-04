@@ -94,6 +94,17 @@ class PlayerKycDocumentsTests {
 		api.postJson("/api/v1/players", playerJson(club, aadhaar), mgrA).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("DUPLICATE_PLAYER"));
 
+		// the org's player list powers the admin pickers: scoped to the org, filterable by name or code
+		String code = ApiTestSupport.read(api.get("/api/v1/players/" + playerId, coordX).andExpect(status().isOk()), "$.data.playerCode");
+		api.get("/api/v1/players?orgId=" + sx, coordX).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.length()").value(1)).andExpect(jsonPath("$.data[0].id").value(playerId))
+				.andExpect(jsonPath("$.data[0].playerCode").value(code))
+				.andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("phone"))));
+		api.get("/api/v1/players?orgId=" + sx + "&q=" + code.toLowerCase(), idcaAdmin).andExpect(jsonPath("$.data.length()").value(1));
+		api.get("/api/v1/players?orgId=" + sx + "&q=zzzz-nobody", coordX).andExpect(jsonPath("$.data.length()").value(0));
+		api.get("/api/v1/players?orgId=" + sx, coordY).andExpect(status().isForbidden());
+		api.get("/api/v1/players?orgId=" + club, coordX).andExpect(status().isForbidden());
+
 		// upload: file type and size are checked, scope applies
 		api.postJson("/api/v1/players/" + playerId + "/documents/presign-upload", presignJson("SCHOOL_ID_CARD"), coordY)
 				.andExpect(status().isForbidden());
