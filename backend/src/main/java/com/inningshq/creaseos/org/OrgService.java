@@ -8,6 +8,7 @@ import com.inningshq.creaseos.security.MembershipStatus;
 import com.inningshq.creaseos.security.OrgMembership;
 import com.inningshq.creaseos.security.OrgMembershipRepository;
 import com.inningshq.creaseos.security.OrgScopeEvaluator;
+import com.inningshq.creaseos.security.PlatformAdmins;
 import com.inningshq.creaseos.security.Role;
 import com.inningshq.creaseos.user.UserRepository;
 import java.util.ArrayList;
@@ -27,23 +28,23 @@ public class OrgService {
 	private final OrgMembershipRepository memberships;
 	private final UserRepository users;
 	private final OrgScopeEvaluator scope;
+	private final PlatformAdmins platformAdmins;
 
 	public OrgService(OrgRepository orgs, OrgClosureRepository closure, OrgMembershipRepository memberships,
-			UserRepository users, OrgScopeEvaluator scope) {
+			UserRepository users, OrgScopeEvaluator scope, PlatformAdmins platformAdmins) {
 		this.orgs = orgs;
 		this.closure = closure;
 		this.memberships = memberships;
 		this.users = users;
 		this.scope = scope;
+		this.platformAdmins = platformAdmins;
 	}
 
-	/** Creates an org below an org the caller administers; top-level orgs need SUPER_ADMIN somewhere. */
+	/** Creates an org below an org the caller administers; top-level orgs need a platform administrator. */
 	@Transactional
 	public OrgNode create(CreateOrgRequest req, UUID callerId) {
 		if (req.parentOrgId() == null) {
-			if (!scope.isSuperAdminAnywhere(callerId)) {
-				throw OrgScopeEvaluator.forbidden();
-			}
+			platformAdmins.require(callerId);
 		} else {
 			scope.requireAdminister(callerId, req.parentOrgId());
 		}
@@ -121,9 +122,7 @@ public class OrgService {
 	public OrgNode reparent(UUID orgId, UUID newParentId, UUID callerId) {
 		scope.requireAdminister(callerId, orgId);
 		if (newParentId == null) {
-			if (!scope.hasRoleInSubtree(callerId, orgId, Role.SUPER_ADMIN)) {
-				throw OrgScopeEvaluator.forbidden();
-			}
+			platformAdmins.require(callerId);
 		} else {
 			scope.requireAdminister(callerId, newParentId);
 		}

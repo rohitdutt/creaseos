@@ -3,7 +3,7 @@ package com.inningshq.creaseos.outbox;
 import com.inningshq.creaseos.common.ApiResponse;
 import com.inningshq.creaseos.scoring.OutboxEvent;
 import com.inningshq.creaseos.scoring.ScoringRepositories.OutboxRepository;
-import com.inningshq.creaseos.security.OrgScopeEvaluator;
+import com.inningshq.creaseos.security.PlatformAdmins;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-/** Dead-letter inspection for platform operators (SUPER_ADMIN). */
+/** Dead-letter inspection for platform administrators. */
 @RestController
 @RequestMapping("/api/v1/admin/outbox")
 public class OutboxAdminController {
@@ -23,12 +23,12 @@ public class OutboxAdminController {
 
 	private final OutboxRepository repo;
 	private final OutboxProcessor processor;
-	private final OrgScopeEvaluator scope;
+	private final PlatformAdmins platformAdmins;
 
-	public OutboxAdminController(OutboxRepository repo, OutboxProcessor processor, OrgScopeEvaluator scope) {
+	public OutboxAdminController(OutboxRepository repo, OutboxProcessor processor, PlatformAdmins platformAdmins) {
 		this.repo = repo;
 		this.processor = processor;
-		this.scope = scope;
+		this.platformAdmins = platformAdmins;
 	}
 
 	@GetMapping
@@ -47,8 +47,6 @@ public class OutboxAdminController {
 	}
 
 	private void require(Jwt jwt) {
-		if (!scope.isSuperAdminAnywhere(UUID.fromString(jwt.getSubject()))) {
-			throw OrgScopeEvaluator.forbidden();
-		}
+		platformAdmins.require(UUID.fromString(jwt.getSubject()));
 	}
 }
