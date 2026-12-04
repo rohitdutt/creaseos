@@ -8,6 +8,7 @@ import com.inningshq.creaseos.org.Organization;
 import com.inningshq.creaseos.security.MembershipStatus;
 import com.inningshq.creaseos.security.OrgMembership;
 import com.inningshq.creaseos.security.OrgMembershipRepository;
+import com.inningshq.creaseos.security.PlatformAdmins;
 import com.inningshq.creaseos.security.Role;
 import com.inningshq.creaseos.user.User;
 import com.inningshq.creaseos.user.UserRepository;
@@ -17,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * (the password is never reset on a restart). Remove the password variable after the first start.
  */
 @Component
+@Order(Ordered.LOWEST_PRECEDENCE - 1) // after the dev seeders, before the platform admin report
 public class BootstrapAdminRunner implements ApplicationRunner {
 
 	private static final Logger log = LoggerFactory.getLogger(BootstrapAdminRunner.class);
@@ -42,6 +46,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
 	private final OrgMembershipRepository memberships;
 	private final PasswordEncoder encoder;
 	private final TransactionTemplate tx;
+	private final PlatformAdmins platformAdmins;
 
 	public BootstrapAdminRunner(@Value("${app.bootstrap.admin-phone:}") String phone,
 			@Value("${app.bootstrap.admin-password:}") String password,
@@ -49,7 +54,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
 			@Value("${app.bootstrap.root-org-code:mpca}") String rootCode,
 			@Value("${app.bootstrap.root-org-name:Madhya Pradesh Cricket Association}") String rootName, UserRepository users,
 			OrgRepository orgs, OrgService orgService, OrgMembershipRepository memberships, PasswordEncoder encoder,
-			TransactionTemplate tx) {
+			TransactionTemplate tx, PlatformAdmins platformAdmins) {
 		this.phone = phone;
 		this.password = password;
 		this.name = name;
@@ -61,6 +66,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
 		this.memberships = memberships;
 		this.encoder = encoder;
 		this.tx = tx;
+		this.platformAdmins = platformAdmins;
 	}
 
 	@Override
@@ -89,6 +95,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
 			m.setOrgId(rootId);
 			m.setRole(Role.SUPER_ADMIN);
 			memberships.saveAndFlush(m);
+			platformAdmins.add(u.getId());
 			log.info("Bootstrap: created SUPER_ADMIN {} at organization {}", phone, rootCode);
 		});
 	}

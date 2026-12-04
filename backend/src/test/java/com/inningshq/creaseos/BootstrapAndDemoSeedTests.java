@@ -3,7 +3,9 @@ package com.inningshq.creaseos;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.inningshq.creaseos.bootstrap.BootstrapAdminRunner;
 import com.inningshq.creaseos.org.OrgRepository;
+import com.inningshq.creaseos.security.PlatformAdmins;
 import com.inningshq.creaseos.security.MembershipStatus;
 import com.inningshq.creaseos.security.OrgMembershipRepository;
 import com.inningshq.creaseos.security.Role;
@@ -11,14 +13,17 @@ import com.inningshq.creaseos.support.ApiTestSupport;
 import com.inningshq.creaseos.tournament.KycPolicy;
 import com.inningshq.creaseos.tournament.TournamentRepositories.TournamentRepository;
 import com.inningshq.creaseos.user.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Runs with the dev profile and a bootstrap admin: the first-start paths. Data is committed (the seeder runs at startup). */
 @SpringBootTest
@@ -45,12 +50,36 @@ class BootstrapAndDemoSeedTests {
 	OrgMembershipRepository memberships;
 	@Autowired
 	TournamentRepository tournaments;
+	@Autowired
+	PlatformAdmins platformAdmins;
+	@Autowired
+	BootstrapAdminRunner bootstrapRunner;
+	@Autowired
+	EntityManager em;
+	@Autowired
+	TransactionTemplate tx;
+
+	@Test
+	void restartDoesNotRestoreARemovedPlatformAdmin() throws Exception {
+		var admin = users.findByPhone(ADMIN_PHONE).orElseThrow();
+		tx.executeWithoutResult(s -> em.createNativeQuery("DELETE FROM platform_admins WHERE user_id = :u")
+				.setParameter("u", admin.getId()).executeUpdate());
+		try {
+			bootstrapRunner.run(new DefaultApplicationArguments());
+			assertThat(platformAdmins.contains(admin.getId())).isFalse();
+		} finally {
+			platformAdmins.add(admin.getId()); // this class commits its data: put it back
+		}
+	}
 
 	@Test
 	void bootstrapAdminCanCreateTopLevelOrgsAndTheDemoPyramidExists() throws Exception {
 		ApiTestSupport api = new ApiTestSupport(mvc);
 		var admin = users.findByPhone(ADMIN_PHONE).orElseThrow();
 		assertThat(memberships.findByUserIdAndRoleAndStatus(admin.getId(), Role.SUPER_ADMIN, MembershipStatus.ACTIVE)).hasSize(1);
+		assertThat(platformAdmins.contains(admin.getId())).isTrue();
+		assertThat(platformAdmins.contains(users.findByPhone("+919000000001").orElseThrow().getId())).isTrue();
+		assertThat(platformAdmins.contains(users.findByPhone("+919000000002").orElseThrow().getId())).isFalse();
 		String login = "{\"identifier\":\"" + ADMIN_PHONE + "\",\"password\":\"" + ApiTestSupport.PASSWORD + "\"}";
 		String body = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/login")
 				.contentType("application/json").content(login)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

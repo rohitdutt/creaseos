@@ -11,7 +11,16 @@ The API answers at `https://localhost/api/v1/...` (Caddy's local certificate; us
 Without Docker: MySQL 8 and Redis, then `cd backend && JWT_SECRET=... AADHAAR_PEPPER=... mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
 
 ## First platform admin (production)
-Set `BOOTSTRAP_ADMIN_PHONE` and `BOOTSTRAP_ADMIN_PASSWORD`, start the backend once, log in, then delete the password variable. The backend creates the root organization (`mpca` by default), the user and a SUPER_ADMIN membership. It never resets the password of a phone that is already a SUPER_ADMIN. Everything else (organizations, admins) is then created through the API.
+Set `BOOTSTRAP_ADMIN_PHONE` and `BOOTSTRAP_ADMIN_PASSWORD`, start the backend once, log in, then delete the password variable. The backend creates the root organization (`mpca` by default), the user, a SUPER_ADMIN membership and a platform administrator entry. It never resets the password of a phone that is already a SUPER_ADMIN. Everything else (organizations, admins) is then created through the API.
+
+## Platform administrators
+Platform-wide powers (creating a top-level organization, making a subtree top-level, the outbox dead-letter endpoints) come only from the `platform_admins` table. Holding `SUPER_ADMIN` in an organization does not grant them, and revoking that membership does not remove them. There is no API to manage the table.
+
+The upgrade that added the table copied in everyone who then held an active `SUPER_ADMIN` membership (an existing dev database gets the demo MPCA admin this way). Every start logs `Platform administrators (n): ...`. After upgrading, read that line and remove anyone who should not be there:
+```sql
+DELETE p FROM platform_admins p JOIN users u ON u.id = p.user_id WHERE u.phone = '+91...';
+```
+A removed administrator is not restored by a restart, even while the bootstrap variables are still set.
 
 ## Demo data (profile `dev` only)
 Creates MPCA > IDCA > 2 clubs and 2 schools in Indore, the 2026-27 season, the two sample tournaments and one login per role. The password is `DEMO_PASSWORD` if set, otherwise a random one printed once in the backend log. Never run `dev` in production.
