@@ -5,7 +5,6 @@ import com.inningshq.creaseos.org.OrgRepository;
 import com.inningshq.creaseos.org.OrgService;
 import com.inningshq.creaseos.org.OrgType;
 import com.inningshq.creaseos.org.Organization;
-import com.inningshq.creaseos.security.MembershipStatus;
 import com.inningshq.creaseos.security.OrgMembership;
 import com.inningshq.creaseos.security.OrgMembershipRepository;
 import com.inningshq.creaseos.security.PlatformAdmins;
@@ -26,8 +25,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Creates the first SUPER_ADMIN (and the root organization) from environment variables, once. Nothing is created unless
- * both BOOTSTRAP_ADMIN_PHONE and BOOTSTRAP_ADMIN_PASSWORD are set, and nothing happens once that phone is a SUPER_ADMIN
- * (the password is never reset on a restart). Remove the password variable after the first start.
+ * both BOOTSTRAP_ADMIN_PHONE and BOOTSTRAP_ADMIN_PASSWORD are set, and nothing happens once that phone has ever been a SUPER_ADMIN
+ * (a restart never resets the password or restores revoked rights). Remove the password variable after the first start.
  */
 @Component
 @Order(Ordered.LOWEST_PRECEDENCE - 1) // after the dev seeders, before the platform admin report
@@ -76,9 +75,8 @@ public class BootstrapAdminRunner implements ApplicationRunner {
 		}
 		tx.executeWithoutResult(s -> {
 			var existing = users.findByPhone(phone);
-			if (existing.isPresent() && !memberships.findByUserIdAndRoleAndStatus(existing.get().getId(), Role.SUPER_ADMIN,
-					MembershipStatus.ACTIVE).isEmpty()) {
-				return; // already set up: never touch the password again
+			if (existing.isPresent() && memberships.existsByUserIdAndRole(existing.get().getId(), Role.SUPER_ADMIN)) {
+				return; // set up before, even if since revoked: never touch the password or hand rights back
 			}
 			UUID rootId = orgs.findByCode(rootCode).map(Organization::getId).orElseGet(() -> orgService
 					.createUnchecked(new CreateOrgRequest(rootCode, rootName, OrgType.STATE, null, "Indore", null, null)).id());

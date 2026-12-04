@@ -60,6 +60,28 @@ class BootstrapAndDemoSeedTests {
 	TransactionTemplate tx;
 
 	@Test
+	void restartLeavesAFullyRemovedBootstrapAdminAlone() throws Exception {
+		var admin = users.findByPhone(ADMIN_PHONE).orElseThrow();
+		String hash = admin.getPasswordHash();
+		var membership = memberships.findByUserIdAndRoleAndStatus(admin.getId(), Role.SUPER_ADMIN, MembershipStatus.ACTIVE).get(0);
+		membership.setStatus(MembershipStatus.REVOKED);
+		memberships.saveAndFlush(membership);
+		tx.executeWithoutResult(s -> em.createNativeQuery("DELETE FROM platform_admins WHERE user_id = :u")
+				.setParameter("u", admin.getId()).executeUpdate());
+		try {
+			bootstrapRunner.run(new DefaultApplicationArguments());
+			assertThat(platformAdmins.contains(admin.getId())).isFalse();
+			assertThat(memberships.findByUserIdAndRoleAndStatus(admin.getId(), Role.SUPER_ADMIN, MembershipStatus.ACTIVE)).isEmpty();
+			assertThat(users.findByPhone(ADMIN_PHONE).orElseThrow().getPasswordHash()).isEqualTo(hash);
+		} finally { // this class commits its data: put it back
+			var m = memberships.findById(membership.getId()).orElseThrow();
+			m.setStatus(MembershipStatus.ACTIVE);
+			memberships.saveAndFlush(m);
+			platformAdmins.add(admin.getId());
+		}
+	}
+
+	@Test
 	void restartDoesNotRestoreARemovedPlatformAdmin() throws Exception {
 		var admin = users.findByPhone(ADMIN_PHONE).orElseThrow();
 		tx.executeWithoutResult(s -> em.createNativeQuery("DELETE FROM platform_admins WHERE user_id = :u")

@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OrgMembershipRepository extends JpaRepository<OrgMembership, UUID> {
 
+	boolean existsByUserIdAndRole(UUID userId, Role role);
+
 	List<OrgMembership> findByUserIdAndStatus(UUID userId, MembershipStatus status);
 
 	List<OrgMembership> findByOrgIdOrderByCreatedAtAsc(UUID orgId);
