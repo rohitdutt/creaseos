@@ -8,7 +8,7 @@ docker compose up --build
 ```
 The API answers at `https://localhost/api/v1/...` (Caddy's local certificate; use `-k` with curl) and `/actuator/health/readiness`. Object-store console (RustFS): `http://127.0.0.1:9001`, signed in with `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`.
 
-Without Docker: MySQL 8 and Redis, then `cd backend && JWT_SECRET=... AADHAAR_PEPPER=... mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
+Backend on the host (IDE or mvn) with only the databases in Docker: `docker compose up -d mysql redis`, export `.env` (`set -a; . ./.env; set +a`), then `cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev`. MySQL is published on `127.0.0.1:${MYSQL_PORT:-3306}`, Redis on `127.0.0.1:${REDIS_PORT:-6379}`. Flyway migrates on first start. Moving from a MySQL installed on the Mac: stop it (or change `MYSQL_PORT`), dump with `mysqldump --single-transaction creaseos > creaseos.sql`, and load it with `docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" creaseos' < creaseos.sql`.
 
 ## First platform admin (production)
 Set `BOOTSTRAP_ADMIN_PHONE` and `BOOTSTRAP_ADMIN_PASSWORD`, start the backend once, log in, then delete the password variable. The backend creates the root organization (`mpca` by default), the user, a SUPER_ADMIN membership and a platform administrator entry. It does nothing for a phone that has ever been a SUPER_ADMIN, so it never resets that password or restores revoked rights. Everything else (organizations, admins) is then created through the API.
