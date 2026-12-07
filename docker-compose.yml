@@ -2,6 +2,7 @@
 # object-store password makes those containers refuse to start; JWT_SECRET and AADHAAR_PEPPER are checked below).
 #   docker compose up --build            (MySQL, Redis, object store, backend, Caddy)
 #   docker compose --profile web up      (also the web portal)
+#   docker compose up -d mysql redis     (only the databases, to run the backend from an IDE or mvn on the host)
 name: creaseos
 
 services:
@@ -9,11 +10,15 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: creaseos
-      MYSQL_USER: creaseos
+      MYSQL_DATABASE: ${DB_NAME:-creaseos}
+      MYSQL_USER: ${DB_USERNAME:-creaseos}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: UTC
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    # Loopback only, for the backend run from an IDE or mvn on the host. Inside compose the backend uses host "mysql".
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -26,6 +31,8 @@ services:
     image: redis:7
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -83,8 +90,8 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
-      DB_URL: jdbc:mysql://mysql:3306/creaseos
-      DB_USERNAME: creaseos
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-creaseos}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      DB_USERNAME: ${DB_USERNAME:-creaseos}
       DB_PASSWORD: ${DB_PASSWORD}
       REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}

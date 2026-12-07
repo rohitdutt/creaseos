@@ -7,14 +7,15 @@ Layout: `backend/` (Spring Boot 4.2, Java 25, MySQL, Flyway), `web/` (React port
 Quick start with Docker and demo logins: `docs/operations.md`. Module notes: `docs/scoring.md`, `docs/standings.md`, `docs/finance.md`, `docs/notices-outbox.md`.
 
 ## Backend: local run and tests
-Needs Java 25 and a MySQL 8.x database. Defaults match:
+Needs Java 25 and Docker. MySQL and Redis run from `docker-compose.yml`, so there is nothing to install locally:
 
-```sql
-create database creaseos character set utf8mb4;
-create user 'creaseos'@'%' identified by 'creaseos';
-grant all on creaseos.* to 'creaseos'@'%';
+```bash
+cp .env.example .env                 # fill the empty secrets: openssl rand -hex 32
+docker compose up -d mysql redis     # check with docker compose ps: mysql should become healthy
+set -a; . ./.env; set +a             # Spring does not read .env; export it into your shell (or your IDE run configuration)
+cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
-Override with `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. Then `cd backend && mvn test`.
+The database is published on `127.0.0.1:3306` (`MYSQL_PORT`), so the `application.yml` defaults work from the host. Override with `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`; `mvn test` uses the same compose MySQL. Data lives in the `mysql-data` volume; `docker compose down -v` wipes it.
 Flyway applies `backend/src/main/resources/db/migration` at startup. Tests use the configured MySQL (CI uses a MySQL 8.4 service container).
 
 ## Running the API
