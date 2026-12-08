@@ -63,6 +63,9 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
 								"/api/v1/auth/refresh").permitAll()
 						.requestMatchers("/api/v1/public/**").permitAll()
+						// Local-disk storage URLs carry their own HMAC signature and expiry (see LocalObjectStorage).
+						.requestMatchers(HttpMethod.GET, "/api/v1/storage/local/**").permitAll()
+						.requestMatchers(HttpMethod.PUT, "/api/v1/storage/local/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/webhooks/razorpay").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
