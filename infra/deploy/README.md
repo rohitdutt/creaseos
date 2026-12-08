@@ -2,6 +2,8 @@
 
 Target: Ubuntu on a t3.micro (1 GB RAM). Images are built on your Mac for `linux/amd64` and pushed to Docker Hub; the server only pulls them.
 
+Terraform (`infra/terraform/`) is optional and not needed for this deploy: it is for creating a new AWS host with ECR, and it is not used here. Use your existing server and Docker Hub as described below.
+
 ```bash
 # On the Mac, from the repo root (replace YOURUSER)
 docker buildx build --platform linux/amd64 -t YOURUSER/creaseos-api:1.0.0 --push ./backend
