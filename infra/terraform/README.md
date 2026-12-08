@@ -71,6 +71,11 @@ to pin a version; it defaults to `latest`).
   its database. To rebuild deliberately: `terraform apply -replace=aws_instance.app`.
 - The root volume is kept on termination (`delete_on_termination = false`); MySQL data is in a Docker volume on it.
   Back it up with `infra/scripts/backup-mysql-to-r2.sh`.
-- t3.small has 2 GB RAM; the prod compose caps the JVM at 50% and MySQL's buffer pool at 384M and the user-data adds 2 GB
-  swap. Move to t3.medium (`instance_type`) if it struggles.
+- **t3.micro (1 GB RAM) is very tight.** MySQL, Redis, the JVM, Caddy and Docker share it. The prod compose caps the JVM
+  heap at 320 MB (serial GC), MySQL's buffer pool at 128 MB (performance schema off) and Redis at 64 MB, and user-data adds
+  2 GB swap, so expect slow first requests, slow startup (give the backend a couple of minutes) and swapping under load.
+  Watch `free -m` and `docker stats`, and watch the CPU credit balance in CloudWatch (burstable instance).
+  Fallbacks, in order: set `instance_type = "t3.small"`/`"t3.medium"` and re-apply (stops and restarts the instance, the
+  Elastic IP and volume stay); or move MySQL to RDS (db.t4g.micro) and drop the `mysql` service. The latter is not in
+  this stack yet.
 - Tear down: `terraform destroy` (ECR repositories must be empty or removed first; the volume is left behind on purpose).

@@ -26,9 +26,9 @@ variable "my_ip_cidr" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type (x86_64). t3.small has 2 GB RAM, which is tight for MySQL plus the JVM; t3.medium is safer."
+  description = "EC2 instance type (x86_64). t3.micro has only 1 GB RAM and is very tight for MySQL plus the JVM; t3.small or t3.medium is safer."
   type        = string
-  default     = "t3.small"
+  default     = "t3.micro"
 }
 
 variable "root_volume_gb" {

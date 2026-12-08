@@ -15,7 +15,7 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
       TZ: UTC
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--innodb-buffer-pool-size=384M"]
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--innodb-buffer-pool-size=128M", "--performance-schema=OFF", "--max-connections=60"]
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -27,7 +27,7 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -43,7 +43,8 @@ services:
       redis:
         condition: service_healthy
     environment:
-      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50"
+      # Sized for a 1 GB host: heap about 320 MB at most (MaxRAMPercentage applies to the host, not a container limit)
+      JAVA_TOOL_OPTIONS: "-Xmx320m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k"
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-creaseos}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
       DB_USERNAME: ${DB_USERNAME:-creaseos}
