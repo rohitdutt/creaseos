@@ -1,0 +1,58 @@
+#!/bin/bash
+# Runs once as root on first boot. Installs Docker and the compose plugin and prepares /opt/creaseos.
+# No secrets here: you copy the compose file and .env onto the host yourself (see infra/terraform/README.md).
+set -euxo pipefail
+exec > >(tee -a /var/log/creaseos-user-data.log) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y ca-certificates curl unzip
+
+# Docker Engine and compose plugin from Docker's apt repository
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list
+apt-get update
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable --now docker
+usermod -aG docker ubuntu
+
+# AWS CLI v2 (for the ECR login helper)
+curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/aws /tmp/awscliv2.zip
+
+# 2 GB swap: the stack does not fit in 1 GB of RAM (t3.micro) without it
+if ! swapon --show | grep -q /swapfile; then
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+echo 'vm.swappiness=30' > /etc/sysctl.d/99-creaseos.conf && sysctl --system >/dev/null
+
+# Keep container logs from filling the disk
+cat > /etc/docker/daemon.json <<'JSON'
+{ "log-driver": "json-file", "log-opts": { "max-size": "20m", "max-file": "5" } }
+JSON
+systemctl restart docker
+
+# Deploy directory and ECR settings. The instance role supplies the credentials, nothing is stored here.
+install -d -o ubuntu -g ubuntu /opt/creaseos
+cat > /opt/creaseos/ecr.env <<'ENVF'
+AWS_REGION=${region}
+ECR_REGISTRY=${registry}
+API_IMAGE=${api_repo_url}
+WEB_IMAGE=${web_repo_url}
+ENVF
+chown ubuntu:ubuntu /opt/creaseos/ecr.env
+
+cat > /usr/local/bin/ecr-login <<'SH'
+#!/bin/sh
+set -e
+. /opt/creaseos/ecr.env
+aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+SH
+chmod +x /usr/local/bin/ecr-login
+
+# ECR tokens last 12 hours; refresh them so `docker compose pull` keeps working
+echo '0 */6 * * * root /usr/local/bin/ecr-login >/dev/null 2>&1' > /etc/cron.d/ecr-login
+touch /var/lib/cloud/instance/creaseos-bootstrapped

@@ -1,0 +1,94 @@
+# Production on the EC2 host: runs images pushed to ECR, no source checkout and no builds.
+# Lives in /opt/creaseos next to .env, ecr.env (written by Terraform user-data) and Caddyfile.
+#   ecr-login && docker compose --env-file ecr.env --env-file .env -f docker-compose.prod.yml pull
+#   docker compose --env-file ecr.env --env-file .env -f docker-compose.prod.yml up -d
+# Uses Cloudflare R2 for documents (set the APP_STORAGE_* values in .env), so there is no object-store container.
+name: creaseos
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-creaseos}
+      MYSQL_USER: ${DB_USERNAME:-creaseos}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--innodb-buffer-pool-size=128M", "--performance-schema=OFF", "--max-connections=60"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    image: ${API_IMAGE:?run with --env-file ecr.env}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Sized for a 1 GB host: heap about 320 MB at most (MaxRAMPercentage applies to the host, not a container limit)
+      JAVA_TOOL_OPTIONS: "-Xmx320m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k"
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-creaseos}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      DB_USERNAME: ${DB_USERNAME:-creaseos}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      AADHAAR_PEPPER: ${AADHAAR_PEPPER:?set AADHAAR_PEPPER in .env}
+      APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET:-creaseos-docs}
+      APP_STORAGE_ENDPOINT: ${APP_STORAGE_ENDPOINT:-}
+      APP_STORAGE_REGION: ${APP_STORAGE_REGION:-auto}
+      APP_STORAGE_ACCESS_KEY: ${APP_STORAGE_ACCESS_KEY:-}
+      APP_STORAGE_SECRET_KEY: ${APP_STORAGE_SECRET_KEY:-}
+      RAZORPAY_MODE: ${RAZORPAY_MODE:-mock}
+      BOOTSTRAP_ADMIN_PHONE: ${BOOTSTRAP_ADMIN_PHONE:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  web:
+    image: ${WEB_IMAGE:?run with --env-file ecr.env}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS to your domain in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  mysql-data:
+  caddy-data:
+  caddy-config:

@@ -38,3 +38,11 @@ dist/
 .idea/
 *.iml
 .DS_Store
+
+### Terraform ###
+**/.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.auto.tfvars
+crash.log
