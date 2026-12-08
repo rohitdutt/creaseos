@@ -12,7 +12,7 @@ class S3ObjectStorageTests {
 
 	@Test
 	void presignedUrlsExpireAfterFifteenMinutesAndAreScopedToTheKey() {
-		var storage = new S3ObjectStorage(new StorageProperties("https://r2.example.test", "auto", "kyc-private",
+		var storage = new S3ObjectStorage(new StorageProperties("s3", "https://r2.example.test", "auto", "kyc-private",
 				"test-access", "test-secret-test-secret", true));
 		String get = storage.presignGet("players/p1/doc1", Duration.ofMinutes(15));
 		assertThat(get).startsWith("https://r2.example.test/kyc-private/players/p1/doc1?").contains("X-Amz-Expires=900")
