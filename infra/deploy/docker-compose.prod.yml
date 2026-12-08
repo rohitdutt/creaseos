@@ -1,7 +1,7 @@
-# Production on the EC2 host: runs images pushed to ECR, no source checkout and no builds.
-# Lives in /opt/creaseos next to .env, ecr.env (written by Terraform user-data) and Caddyfile.
-#   ecr-login && docker compose --env-file ecr.env --env-file .env -f docker-compose.prod.yml pull
-#   docker compose --env-file ecr.env --env-file .env -f docker-compose.prod.yml up -d
+# Production on the EC2 host: runs images pulled from Docker Hub, no source checkout and no builds.
+# Lives in ~/creaseos on the server next to .env and Caddyfile. See infra/deploy/README.md.
+#   docker compose pull && docker compose up -d
+# Set DOCKERHUB_USER (and optionally IMAGE_TAG, default 1.0.0) in .env.
 # Uses Cloudflare R2 for documents (set the APP_STORAGE_* values in .env), so there is no object-store container.
 name: creaseos
 
@@ -35,7 +35,7 @@ services:
       retries: 20
 
   backend:
-    image: ${API_IMAGE:?run with --env-file ecr.env}:${IMAGE_TAG:-latest}
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/creaseos-api:${IMAGE_TAG:-1.0.0}
     restart: unless-stopped
     depends_on:
       mysql:
@@ -68,7 +68,7 @@ services:
       start_period: 60s
 
   web:
-    image: ${WEB_IMAGE:?run with --env-file ecr.env}:${IMAGE_TAG:-latest}
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/creaseos-web:${IMAGE_TAG:-1.0.0}
     restart: unless-stopped
 
   caddy:
